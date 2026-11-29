@@ -17,7 +17,7 @@ assert.equal(checked(await admin.from('billing_activation_settings').select('pro
 const bucket='jco-consignment-photos';
 assert.equal(checked(await admin.storage.getBucket(bucket)).public,false);
 const run=randomUUID(),id=randomUUID(),requestId=randomUUID(),photoId=randomUUID(),fileId=randomUUID();
-const reference='QA-G70-'+run;
+const reference='CON-'+id.toUpperCase();
 const folder=org+'/'+id;
 const path=folder+'/0-'+fileId;
 const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2S8AAAAASUVORK5CYII=','base64');
@@ -52,7 +52,7 @@ try{
  accessChanged=true;
  assert.equal(Date.parse(updated.manual_access_until),Date.parse(until));
  // Synthetic isolated fixture; not public intake or an authentic consent receipt.
- checked(await admin.from('property_consignments').insert({id,organization_id:org,request_id:requestId,reference,contact_name:'QA synthetic',contact_phone:'0000000000',payload:{qa_run:run,synthetic:true},status:'NEW'}));
+ checked(await admin.from('property_consignments').insert({id,organization_id:org,request_id:requestId,contact_name:'QA synthetic',contact_phone:'0000000000',payload:{qa_run:run,synthetic:true},status:'NEW'}));
  consignment=true;
  checked(await admin.storage.from(bucket).upload(path,bytes,{contentType:'image/png',upsert:false}));
  objectCreated=true;
