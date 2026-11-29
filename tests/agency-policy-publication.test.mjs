@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('publication requires private enablement, exact signed bytes and G07 atomic update',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_publication.sql');
+ assert.match(sql,/private\.agency_policy_publication_config WHERE id AND enabled FOR SHARE/);
+ assert.match(sql,/sid:=public\.sign_reviewed_agency_policy/);
+ assert.match(sql,/INSERT INTO private\.consignment_policy_approvals/);
+ assert.match(sql,/existing external policy requires separate controlled migration/);
+ assert.match(sql,/AFTER UPDATE OF revoked_at/);
+ assert.doesNotMatch(sql,/INSERT INTO private\.agency_policy_publication_config/);
+ assert.doesNotMatch(sql,/UPDATE private\.property_intake_sites/);
+});
+test('public document serves exact bytes, uses anon only and fails closed',()=>{
+ const edge=read('supabase/functions/agency-policy-public/index.ts');
+ assert.match(edge,/SUPABASE_ANON_KEY/);
+ assert.doesNotMatch(edge,/SERVICE_ROLE/);
+ assert.match(edge,/digest!==row.document_sha256/);
+ assert.match(edge,/fail\(404/);
+ const ui=read('src/modules/settings/AgencyPolicySignature.tsx');
+ assert.match(ui,/challengeAndVerify/);
+ assert.match(ui,/sign_and_publish_agency_policy/);
+ assert.match(ui,/expected_sha:doc.document_sha256/);
+ assert.match(ui,/useState\(false\)/);
+});

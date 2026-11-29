@@ -7,3 +7,7 @@
 # it does NOT authorize a checkout or accept an unsigned event.
 [functions.billing]
 verify_jwt = false
+
+# Read-only public policy endpoint, no privileged key.
+[functions.agency-policy-public]
+verify_jwt = false
