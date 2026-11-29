@@ -40,6 +40,7 @@ const expected=[
     "41fb00c7a322497756e7ef682645a939"
   ]
 ];
+expected.push(...[["20261129091943","g203_checked_rectification_phase1",4981,"b5e094cb2bb120c87625af0c3637a303"],["20261129093048","g203_checked_rectification_phase2",2405,"f81d1c44a4b28ad59e9e6a4d788e254a"]]);
 for(const [version,name,length,md5] of expected) {
  test('exact applied production SQL '+version,()=>{
  const sql=readFileSync(new URL('../docs/ops/snapshots/applied-original-'+version+'-'+name+'.sql',import.meta.url),'utf8');
