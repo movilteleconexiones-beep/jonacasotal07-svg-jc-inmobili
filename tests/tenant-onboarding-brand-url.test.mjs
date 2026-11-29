@@ -40,7 +40,7 @@ test('private tenant URL uses authenticated membership and never authorizes by b
   assert.match(auth,/const membership = memberships\.find\(item => item\.organization\.id === organizationId\)/);
   assert.match(auth,/window\.history\.replaceState/);
   assert.match(app,/Acceso privado no autorizado/);
-  assert.match(app,/tenantPrivatePath\(activeMembership\?\.organization\.slug \|\| ''\)/);
+  assert.match(app,/href=\{tenantPrivatePath\(tenantSlug\)\}/);
 });
 
 test('brand settings save synchronizes operational header and URL requires active owner',()=>{

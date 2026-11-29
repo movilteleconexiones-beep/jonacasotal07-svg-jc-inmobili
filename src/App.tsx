@@ -27,7 +27,7 @@ import { usePublicTenantCatalog } from './core/use-public-tenant-catalog';
 import { safeBrandUrl, safeTenantColor, TENANT_DEFAULT_PRIMARY } from './core/tenant-palette';
 import { shouldOpenAgencyWorkspace } from './core/agency-workspace-entry';
 import { privateEntryRecovery } from './core/private-entry-recovery';
-import { isPublicStorefrontPath, isPrincipalHomepage, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
+import { isPublicStorefrontPath, isPrincipalHomepage, canonicalPublicAlias, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
 import { tenantPrivatePath } from './core/tenant-links';
 import { getCountryOption } from './core/countries';
 import { agencyHeroCopy, AGENCY_SERVICE_PROMPT } from './core/public-agency-content';
@@ -74,7 +74,7 @@ export default function App() {
   }, []);
 
 
-  const { user, activeMembership, isPlatformAdmin, loading: authLoading, accessError } = useAuth();
+  const { user, memberships, activeMembership, isPlatformAdmin, loading: authLoading, accessError } = useAuth();
   const agencyWorkspaceRequired = shouldOpenAgencyWorkspace({
     authenticated: Boolean(user),
     hasMembership: Boolean(activeMembership),
@@ -87,6 +87,11 @@ export default function App() {
     search: window.location.search,
   });
   const principalHomepage = isPrincipalHomepage(window.location.pathname, window.location.search);
+  const legacyPublicAlias = canonicalPublicAlias(window.location.pathname, window.location.search);
+  React.useEffect(() => {
+    if (legacyPublicAlias && !isSuperAdminRoute) window.location.replace(legacyPublicAlias + window.location.hash);
+  }, [legacyPublicAlias, isSuperAdminRoute]);
+  const publicPortalMembership = memberships.find(m => m.organization.slug === tenantSlug);
   const showPlatformInformation = !tenantSlug || principalHomepage;
   const publicCatalog = usePublicTenantCatalog(tenantSlug);
   const viewingAnotherAgency = Boolean(activeMembership?.organization.slug && tenantSlug && tenantSlug !== activeMembership.organization.slug);
@@ -142,8 +147,7 @@ export default function App() {
     // The principal root is independent of active membership and deployment defaults.
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonical) {
-      const path = window.location.pathname.startsWith('/inmobiliaria/')
-        ? tenantPublicPath(tenantSlug) : '/';
+      const path = tenantSlug && !principalHomepage ? tenantPublicPath(tenantSlug) : '/';
       canonical.href = `https://www.inmojco.com${path}`;
     }
   }, [tenantSlug, publicCatalog.brand, publicCompanyName, principalHomepage]);
@@ -394,6 +398,8 @@ export default function App() {
     return <React.Suspense fallback={<p role="status" className="p-6">Cargando administración…</p>}><SuperAdminModule /></React.Suspense>;
   }
 
+  if (legacyPublicAlias) return <main role="status" className="p-6">Abriendo la dirección de la inmobiliaria…</main>;
+
   // Authentication hydration is checked before rendering the central storefront:
   // a returning agency user must not briefly see another brand or sample stock.
   if (authLoading) {
@@ -435,6 +441,17 @@ export default function App() {
             : 'La sesión está iniciada, pero no se ha podido confirmar una inmobiliaria autorizada. Actualiza el acceso o selecciona tu inmobiliaria.'}
         </p>
         {accessError && <p role="alert" className="text-sm text-red-700">{accessError}</p>}
+        {user && recoveryState === 'restore-membership' && memberships.length > 0 && (
+          <nav aria-label="Tus inmobiliarias autorizadas" className="space-y-2">
+            <p className="text-sm font-semibold">Ingresa por la dirección de tu inmobiliaria:</p>
+            {memberships.map(m => (
+              <a key={m.organization.id} href={tenantPrivatePath(m.organization.slug)}
+                className="block rounded-lg border border-slate-300 p-3 text-sm font-semibold hover:bg-slate-50">
+                {m.organization.name}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="flex justify-center"><AuthAccessButton showIdentity={false} /></div>
         <a href="/" className="inline-block text-sm font-medium text-slate-700 underline underline-offset-4">
           Volver a la portada
@@ -457,10 +474,9 @@ export default function App() {
         <p>{publicCatalog.loading ? 'Cargando sitio de la inmobiliaria…' :
           publicCatalog.error || 'El sitio de esta inmobiliaria no está disponible.'}</p>
         {!publicCatalog.loading && <div className="flex flex-wrap items-center justify-center gap-3">
-          <a href="/app" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">
+          <a href={tenantPrivatePath(tenantSlug)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">
             Ir al panel privado
           </a>
-          {!user && <AuthAccessButton showIdentity={false} />}
         </div>}
       </div>
     </main>;
@@ -537,15 +553,12 @@ export default function App() {
             >
               Consignar Propiedad
             </button>
-            {user && (activeMembership || isPlatformAdmin) && (
-              <button
-                type="button"
-                onClick={() => window.location.assign(tenantPrivatePath(activeMembership?.organization.slug || ''))}
+            {tenantSlug && (!user || publicPortalMembership) && (
+              <a href={tenantPrivatePath(tenantSlug)}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
-                aria-label={activeMembership?.roles.length===1 && activeMembership.roles[0]?.key==='CLIENT' ? 'Abrir mi portal privado' : 'Abrir panel inmobiliario'}
-              >
-                {activeMembership?.roles.length===1 && activeMembership.roles[0]?.key==='CLIENT' ? 'Mi portal' : 'Panel'}
-              </button>
+                aria-label={user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Abrir mi portal privado' : 'Abrir panel de esta inmobiliaria') : 'Acceso a esta inmobiliaria'}>
+                {user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Mi portal' : 'Panel') : 'Acceso'}
+              </a>
             )}
             {viewingAnotherAgency && (
               <a href={tenantPublicPath(activeMembership?.organization.slug || '')}
@@ -557,7 +570,7 @@ export default function App() {
             {user && isPlatformAdmin && (
               <a href="/super-admin" className="rounded-lg border border-slate-900 px-3 py-2 text-xs font-semibold text-slate-900">Administración central</a>
             )}
-            <AuthAccessButton showIdentity={false} />
+            {(user || !tenantSlug) && <AuthAccessButton showIdentity={false} />}
           </div>
         </div>
         <nav aria-label="Navegación móvil" className="flex gap-5 overflow-x-auto border-t border-stone-200 px-4 py-2 text-sm font-medium text-slate-700 xl:hidden">
@@ -1573,6 +1586,7 @@ export default function App() {
             {showPlatformInformation && <div className="mt-4 border-t border-stone-200 pt-3">
               <p className="font-semibold">Sistema Inmobiliario JCO · Proveedor de licencias SaaS</p>
               <SoftwareSellerIdentity />
+              <a href="/app" className="mt-2 inline-block font-semibold underline underline-offset-4">Contratar software · acceso comercial independiente</a>
             </div>}
           </div>
 
