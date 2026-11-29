@@ -38,6 +38,7 @@ import { LeadsModule } from '../leads/LeadsModule';
 import { AppointmentsModule } from '../appointments/AppointmentsModule';
 import { DealsModule } from '../deals/DealsModule';
 import { SettingsModule } from '../settings/SettingsModule';
+import { PrivacyPolicyDraftModule } from '../settings/PrivacyPolicyDraftModule';
 import { UsersRolesModule } from '../users/UsersRolesModule';
 import { LicenseModule } from '../license/LicenseModule';
 import { BillingModule } from '../billing/BillingModule';
@@ -64,6 +65,7 @@ type DashboardView =
   | 'USERS'
   | 'IMPORT'
   | 'SETTINGS'
+  | 'PRIVACY'
   | 'LICENSE'
   | 'BILLING'
   | 'OWNERS'
@@ -464,6 +466,12 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
                     Personalizar mi inmobiliaria
                   </button>
                 )}
+                {!termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && can(PERMISSIONS.SETTINGS_EDIT) && (
+                  <button type="button" onClick={() => setView('PRIVACY')}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-stone-100">
+                    <FileText className="h-4 w-4" /> Políticas de privacidad de mi inmobiliaria
+                  </button>
+                )}
               </div>
             </details>
             <a href={tenantPublicPath(activeMembership.organization.slug)}
@@ -588,6 +596,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
           {view === 'IMPORT' && !termsRequired && (can(PERMISSIONS.CLIENTS_CREATE) || can(PERMISSIONS.PROPERTIES_CREATE)) && <DataImportCenter />}
           {view === 'USERS' && !termsRequired && can(PERMISSIONS.USERS_VIEW) && <UsersRolesModule />}
           {view === 'SETTINGS' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && <SettingsModule />}
+          {view === 'PRIVACY' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && can(PERMISSIONS.SETTINGS_EDIT) && <PrivacyPolicyDraftModule key={organizationId} onClose={() => setView('SETTINGS')} />}
           {view === 'LICENSE' && (billingOwner || can(PERMISSIONS.SETTINGS_VIEW)) && (
             <>
             {billingOwner && <button type="button" onClick={() => setView('BILLING')} className="mb-4 rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Plan y activación</button>}
@@ -610,7 +619,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
           {view === 'REPORTS' && !termsRequired && can(PERMISSIONS.REPORTS_VIEW) && <ReportsModule />}
           {view === 'PORTAL' && !termsRequired && <PortalHub />}
 
-          {view !== 'DASHBOARD' && view !== 'PROPERTIES' && view !== 'CONSIGNMENTS' && view !== 'CONTACTS' && view !== 'RENTAL_INTAKE' && view !== 'LEADS' && view !== 'APPOINTMENTS' && view !== 'DEALS' && view !== 'USERS' && view !== 'IMPORT' && view !== 'SETTINGS' && view !== 'LICENSE' && view !== 'BILLING' && view !== 'OWNERS' && view !== 'DOCUMENTS' && view !== 'COMMISSIONS' && view !== 'REPORTS' && view !== 'PORTAL' && (
+          {view !== 'DASHBOARD' && view !== 'PROPERTIES' && view !== 'CONSIGNMENTS' && view !== 'CONTACTS' && view !== 'RENTAL_INTAKE' && view !== 'LEADS' && view !== 'APPOINTMENTS' && view !== 'DEALS' && view !== 'USERS' && view !== 'IMPORT' && view !== 'SETTINGS' && view !== 'PRIVACY' && view !== 'LICENSE' && view !== 'BILLING' && view !== 'OWNERS' && view !== 'DOCUMENTS' && view !== 'COMMISSIONS' && view !== 'REPORTS' && view !== 'PORTAL' && (
             <ModuleComingOnline
               title={menuItems.find((item) => item.id === view)?.label ?? 'Módulo'}
               onClose={() => setView('DASHBOARD')}
