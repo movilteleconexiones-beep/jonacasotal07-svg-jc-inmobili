@@ -1,0 +1,45 @@
+name: G203 protected open lease race
+on:
+  pull_request:
+    paths:
+      - 'scripts/qa/g203-open-lease-race.mjs'
+      - '.github/workflows/protected-open-lease-race.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/qa/g203-open-lease-race.mjs'
+      - '.github/workflows/protected-open-lease-race.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check scripts/qa/g203-open-lease-race.mjs
+  race:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: syntax
+    concurrency: protected-qa-clone
+    environment: qa-clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: node scripts/qa/g203-open-lease-race.mjs
+        env:
+          JCO_QA96_SUPABASE_URL: ${{ secrets.JCO_QA96_SUPABASE_URL }}
+          JCO_QA96_PUBLISHABLE_KEY: ${{ secrets.JCO_QA96_PUBLISHABLE_KEY }}
+          JCO_QA96_SECRET_KEY: ${{ secrets.JCO_QA96_SECRET_KEY }}
