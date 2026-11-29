@@ -19,7 +19,7 @@ test('explicit cross-agency public link always remains that agency, never swaps 
     membershipSlug:'agency-jco',
     configuredSlug:'main-owner-agency',
   }), 'agency-b');
-  assert.equal(tenantPublicPath('agency-jco'), '/inmobiliaria/agency-jco');
+  assert.equal(tenantPublicPath('agency-jco'), '/agency-jco');
 });
 
 test('public navigation does not publish signed-in account identity on a different agency storefront', () => {

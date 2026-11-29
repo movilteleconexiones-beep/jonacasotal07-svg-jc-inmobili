@@ -1,6 +1,7 @@
+import { isPrivateWorkspacePath } from './tenant-links';
 /**
- * The private workspace is accessible only at /app.
- * Signing in must NOT replace / or /inmobiliaria/:slug with the backoffice.
+ * Private workspaces use /:slug/panel; legacy entry remains compatible.
+ * Signing in must NOT replace a public storefront with the backoffice.
  * This is frontend navigation; database access remains protected by RLS.
  */
 export function shouldOpenAgencyWorkspace({
@@ -19,5 +20,5 @@ export function shouldOpenAgencyWorkspace({
   return authenticated &&
     (hasMembership || platformAdmin) &&
     !publicConsignment &&
-    (pathname === '/app' || pathname === '/app/');
+    isPrivateWorkspacePath(pathname);
 }

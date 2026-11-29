@@ -13,9 +13,45 @@ export function isValidTenantSlug(input: string): boolean {
   return input.length >= 2 && input.length <= 60 && SLUG.test(input);
 }
 
-/** Private entry is only a navigation hint: membership + RLS authorize all data. */
+/** Names used by the platform cannot become ambiguous top-level tenant routes.
+ * Existing reserved identifiers keep their old explicit, scoped links.
+ */
+const RESERVED = new Set(['app','acceso','panel','inmobiliaria','super-admin','restablecer-contrasena','readyz','assets','templates','politicas']);
+export function registeredTenantSlug(value: string | null | undefined): string {
+  const slug=(value||'').trim().toLowerCase();
+  return slug.length>=2 && slug.length<=80 && SLUG.test(slug) ? slug : '';
+}
+export function cleanTenantSlug(value: string | null | undefined): string {
+  const slug=registeredTenantSlug(value);
+  return slug && !RESERVED.has(slug) ? slug : '';
+}
+export function isPrivateWorkspacePath(pathname: string): boolean {
+  return pathname==='/app'||pathname==='/app/'||pathname==='/acceso'||pathname==='/acceso/'||
+    Boolean(cleanTenantSlug(/^\/([^/]+)\/panel\/?$/.exec(pathname)?.[1]));
+}
+/** Membership and RLS authorize data, never the URL itself. */
+export function requestedPrivateTenantSlug(pathname: string, search: string): string | null {
+  const slug=cleanTenantSlug(/^\/([^/]+)\/panel\/?$/.exec(pathname)?.[1]);
+  if(slug)return slug;
+  if(pathname==='/app'||pathname==='/app/'||pathname==='/acceso'||pathname==='/acceso/')
+    return new URLSearchParams(search).get('inmobiliaria');
+  return null;
+}
 export function tenantPrivatePath(slug: string): string {
-  // Legacy registered slugs can be 61-80 characters; preserve their links.
-  return slug.length >= 2 && slug.length <= 80 && SLUG.test(slug)
-    ? `/app?inmobiliaria=${encodeURIComponent(slug)}` : '/app';
+  const registered=registeredTenantSlug(slug);
+  if(!registered)return '/acceso';
+  return cleanTenantSlug(registered)?`/${registered}/panel`:`/app?inmobiliaria=${encodeURIComponent(registered)}`;
+}
+/** Preserve non-routing parameters; never change the billing return path. */
+export function canonicalPrivateAlias(pathname:string,search:string):string|null {
+  if(pathname!=='/app'&&pathname!=='/app/'&&pathname!=='/acceso'&&pathname!=='/acceso/')return null;
+  const params=new URLSearchParams(search);
+  if(params.get('billing')==='return')return null;
+  const requested=params.get('inmobiliaria');
+  if(requested!==null&&!cleanTenantSlug(requested))return null;
+  const destination=tenantPrivatePath(requested||'');
+  if(destination===pathname)return null;
+  params.delete('inmobiliaria');
+  const query=params.toString();
+  return destination+(query?'?'+query:'');
 }

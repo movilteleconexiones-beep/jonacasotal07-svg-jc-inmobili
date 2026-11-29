@@ -22,7 +22,7 @@
 
     # Do not index sign-in, administrator screens or payment callbacks.
     # Keep these routes crawlable: blocking them in robots.txt hides noindex.
-    @privateRoutes path /app /app/* /super-admin /super-admin/*
+    @privateRoutes path /app /app/* /super-admin /super-admin/* /acceso /acceso/ /*/panel /*/panel/
     header @privateRoutes X-Robots-Tag "noindex, nofollow, noarchive"
     @billingReturn query billing=return
     header @billingReturn X-Robots-Tag "noindex, nofollow, noarchive"
