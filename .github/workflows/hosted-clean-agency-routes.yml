@@ -1,0 +1,68 @@
+name: G203 hosted clean agency routes
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hosted-clean-agency-routes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted-routes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned browser tooling
+        run: |
+          npm install --prefix /tmp/jco-routes --no-package-lock --ignore-scripts playwright@1.56.1
+          /tmp/jco-routes/node_modules/.bin/playwright install --with-deps chromium
+      - name: Public identity, legacy redirects and anonymous private access
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const {chromium} = require('/tmp/jco-routes/node_modules/playwright');
+          const base = 'https://www.inmojco.com';
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            try {
+              const ctx = await browser.newContext();
+              const page = await ctx.newPage();
+              const visit = async (path) => {
+                const response = await page.goto(base+path,{waitUntil:'domcontentloaded',timeout:30000});
+                assert.equal(response.status(),200,path);
+                return response;
+              };
+              const brand = async (path,name) => {
+                await visit(path);
+                await page.waitForFunction(name=>document.title.toLowerCase().includes(name.toLowerCase()),name,{timeout:30000});
+                assert.equal(new URL(page.url()).pathname,path);
+                console.log('PASS public identity '+path);
+              };
+              await brand('/','JCO InmoDigital Global');
+              await brand('/sistema-inmobiliario-jco','Sistema Inmobiliario JCO');
+              await brand('/inmobiliaria-jco-piloto-comercial','JCO Piloto Comercial');
+              for(const path of ['/sistema-inmobiliario-jco/panel','/inmobiliaria-jco-piloto-comercial/panel','/acceso']) {
+                const response = await visit(path);
+                assert.match(response.headers()['x-robots-tag']||'',/noindex/i);
+                await page.getByRole('heading',{name:'Accede a tu panel INMOJCO',exact:true}).waitFor({timeout:30000});
+                assert.equal(new URL(page.url()).pathname,path);
+                console.log('PASS anonymous private gate '+path);
+              }
+              await visit('/inmobiliaria/sistema-inmobiliario-jco?qa_route=1');
+              await page.waitForURL(base+'/sistema-inmobiliario-jco?qa_route=1',{timeout:30000});
+              await page.waitForFunction(()=>document.title.includes('Sistema Inmobiliario JCO'),null,{timeout:30000});
+              console.log('PASS legacy public redirect');
+              await visit('/app?inmobiliaria=sistema-inmobiliario-jco&qa_route=1');
+              await page.waitForURL(base+'/sistema-inmobiliario-jco/panel?qa_route=1',{timeout:30000});
+              await page.getByRole('heading',{name:'Accede a tu panel INMOJCO',exact:true}).waitFor({timeout:30000});
+              console.log('PASS legacy private redirect');
+              const response=await visit('/?billing=return');
+              assert.match(response.headers()['x-robots-tag']||'',/noindex/i);
+              await page.getByRole('heading',{name:'Accede a tu panel INMOJCO',exact:true}).waitFor({timeout:30000});
+              assert.equal(new URL(page.url()).searchParams.get('billing'),'return');
+              console.log('PASS billing return unchanged; 9/9 hosted routes');
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
