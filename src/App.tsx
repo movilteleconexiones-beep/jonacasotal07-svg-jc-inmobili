@@ -556,8 +556,8 @@ export default function App() {
             {tenantSlug && (!user || publicPortalMembership) && (
               <a href={tenantPrivatePath(tenantSlug)}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
-                aria-label={user ? 'Abrir panel de esta inmobiliaria' : 'Acceso a esta inmobiliaria'}>
-                {user ? 'Panel' : 'Acceso'}
+                aria-label={user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Abrir mi portal privado' : 'Abrir panel de esta inmobiliaria') : 'Acceso a esta inmobiliaria'}>
+                {user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Mi portal' : 'Panel') : 'Acceso'}
               </a>
             )}
             {viewingAnotherAgency && (
