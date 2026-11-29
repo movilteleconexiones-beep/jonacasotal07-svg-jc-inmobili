@@ -17,7 +17,7 @@ FOR INSERT TO authenticated WITH CHECK (
   bucket_id='jco-brand-public' AND auth.uid() IS NOT NULL
   AND name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(logo|hero)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](png|jpg|webp)$'
   AND EXISTS (SELECT 1 FROM public.organizations o
-    WHERE o.id::text=split_part(name,'/',1) AND o.status='ACTIVE'
+    WHERE o.id::text=split_part(objects.name,'/',1) AND o.status='ACTIVE'
       AND public.is_org_member(o.id) AND public.has_org_permission(o.id,'settings.edit'))
 );
 -- Public URL serving is intentional; no anonymous list/write, no client overwrite/delete.
