@@ -28,7 +28,7 @@ import { safeBrandUrl, safeTenantColor, TENANT_DEFAULT_PRIMARY } from './core/te
 import { shouldOpenAgencyWorkspace } from './core/agency-workspace-entry';
 import { privateEntryRecovery } from './core/private-entry-recovery';
 import { isPublicStorefrontPath, isPrincipalHomepage, canonicalPublicAlias, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
-import { tenantPrivatePath } from './core/tenant-links';
+import { tenantPrivatePath, canonicalPrivateAlias, isPrivateWorkspacePath } from './core/tenant-links';
 import { getCountryOption } from './core/countries';
 import { agencyHeroCopy, AGENCY_SERVICE_PROMPT } from './core/public-agency-content';
 import { DEFAULT_PUBLIC_PAGE, safePrivacyPolicyDocumentUrl } from './core/public-page-content';
@@ -87,7 +87,7 @@ export default function App() {
     search: window.location.search,
   });
   const principalHomepage = isPrincipalHomepage(window.location.pathname, window.location.search);
-  const legacyPublicAlias = canonicalPublicAlias(window.location.pathname, window.location.search);
+  const legacyPublicAlias = canonicalPublicAlias(window.location.pathname, window.location.search) || canonicalPrivateAlias(window.location.pathname, window.location.search);
   React.useEffect(() => {
     if (legacyPublicAlias && !isSuperAdminRoute) window.location.replace(legacyPublicAlias + window.location.hash);
   }, [legacyPublicAlias, isSuperAdminRoute]);
@@ -460,7 +460,7 @@ export default function App() {
     </main>;
   }
 
-  if ((window.location.pathname.startsWith('/inmobiliaria/') ||
+  if ((window.location.pathname !== '/' && !isPrivateWorkspacePath(window.location.pathname) ||
        new URLSearchParams(window.location.search).has('inmobiliaria')) && !tenantSlug) {
     return <main role="alert" className="grid min-h-screen place-items-center bg-stone-100 p-6 text-slate-800">
       La dirección pública de esta inmobiliaria no es válida.
@@ -1586,7 +1586,7 @@ export default function App() {
             {showPlatformInformation && <div className="mt-4 border-t border-stone-200 pt-3">
               <p className="font-semibold">Sistema Inmobiliario JCO · Proveedor de licencias SaaS</p>
               <SoftwareSellerIdentity />
-              <a href="/app" className="mt-2 inline-block font-semibold underline underline-offset-4">Contratar software · acceso comercial independiente</a>
+              <a href="/acceso" className="mt-2 inline-block font-semibold underline underline-offset-4">Contratar software · acceso comercial independiente</a>
             </div>}
           </div>
 

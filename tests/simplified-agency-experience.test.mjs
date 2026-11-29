@@ -14,8 +14,8 @@ test('registration automatically creates agency link without showing technical i
   assert.match(registration, /setShowUrlOptions\(true\)/);
   assert.match(registration, /createOrganization\(cleanName, cleanSlug, country\)/);
   assert.match(registration, /Continuar a planes y pago/);
-  assert.equal(tenantPrivatePath('inmobiliaria-la-palmera'), '/app?inmobiliaria=inmobiliaria-la-palmera');
-  assert.equal(tenantPublicPath('inmobiliaria-la-palmera'), '/inmobiliaria/inmobiliaria-la-palmera');
+  assert.equal(tenantPrivatePath('inmobiliaria-la-palmera'), '/inmobiliaria-la-palmera/panel');
+  assert.equal(tenantPublicPath('inmobiliaria-la-palmera'), '/inmobiliaria-la-palmera');
   assert.equal(normalizeTenantSlug('Inmobiliaria La Palmera'), 'inmobiliaria-la-palmera');
 });
 

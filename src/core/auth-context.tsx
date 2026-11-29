@@ -12,7 +12,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Organization, OrganizationMember, Role } from './types';
 import { parseBillingAccess, type BillingAccess } from './billing-access';
 import { canUseTenantPermission, hasVerifiedOperationalRole } from './portal-access-mode';
-import { tenantPrivatePath } from './tenant-links';
+import { tenantPrivatePath, requestedPrivateTenantSlug, isPrivateWorkspacePath } from './tenant-links';
 
 export interface AuthMembership {
   member: OrganizationMember;
@@ -157,9 +157,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setIsPlatformAdmin(!adminError && admin?.user_id === userId);
     if (adminError) console.warn('Unable to verify platform administrator', adminError.message);
     const nextMemberships = await loadMemberships(userId);
-    const requestedSlug = (window.location.pathname === '/app' || window.location.pathname === '/app/')
-      ? new URLSearchParams(window.location.search).get('inmobiliaria')
-      : null;
+    const requestedSlug = requestedPrivateTenantSlug(window.location.pathname, window.location.search);
     const requestedMembership = requestedSlug === null
       ? null : nextMemberships.find(m => m.organization.slug === requestedSlug);
     setAccessError(adminError
@@ -298,7 +296,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const membership = memberships.find(item => item.organization.id === organizationId);
     if (!membership) return; // Never navigate to an organization outside the authenticated memberships.
     setActiveOrganizationId(organizationId);
-    if (window.location.pathname === '/app' || window.location.pathname === '/app/') {
+    if (isPrivateWorkspacePath(window.location.pathname)) {
       window.history.replaceState(window.history.state, '', tenantPrivatePath(membership.organization.slug));
     }
     setAccessError(null);

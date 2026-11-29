@@ -11,6 +11,9 @@ test('public root remains public after sign-in; /app is authenticated backoffice
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/inmobiliaria/tenant-a'}),false);
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/app'}),true);
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/app/'}),true);
+  assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/tenant-a/panel'}),true);
+  assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/tenant-a'}),false);
+  assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/tenant-a/panel',authenticated:false}),false);
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/app',platformAdmin:true}),true);
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/app',platformAdmin:true,hasMembership:false}),true);
   assert.equal(shouldOpenAgencyWorkspace({...base,pathname:'/app',authenticated:false}),false);
