@@ -54,3 +54,17 @@ export function tenantPublicPath(slug: string): string {
   const normalized = validSlug(slug);
   return normalized ? `/inmobiliaria/${normalized}` : '/';
 }
+
+/** Legacy public query links must navigate to the agency's explicit route.
+ * Payment return is a separate authenticated recovery journey, never a public alias.
+ */
+export function canonicalPublicAlias(pathname: string, search: string): string | null {
+  if (pathname !== '/') return null;
+  const params = new URLSearchParams(search);
+  if (params.get('billing') === 'return' || !params.has('inmobiliaria')) return null;
+  const slug = validSlug(params.get('inmobiliaria'));
+  if (!slug) return null;
+  params.delete('inmobiliaria');
+  const query = params.toString();
+  return tenantPublicPath(slug) + (query ? '?' + query : '');
+}
