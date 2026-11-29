@@ -7,6 +7,7 @@ import { useTenantBranding } from '../../core/use-tenant-branding';
 import { supabase } from '../../lib/supabase';
 import { parseMoneyInput } from '../../core/rent-owner-money';
 import { commissionValueFromRate, parseCommissionPercentage } from '../../core/commission-percentage';
+import { commissionConfirmationMessage } from '../../core/commission-confirmation';
 
 interface DealOption {
   id: string;
@@ -74,6 +75,7 @@ export function CommissionsModule() {
   const [corrections,setCorrections] = useState<Record<string,{corrected_amount:number;original_amount:number;difference_amount:number;archived_from_active:boolean}>>({});
   const [showArchived,setShowArchived] = useState(false);
   const [saving,setSaving] = useState(false);
+  const createInFlight = useRef(false);
   const [commissionRate,setCommissionRate] = useState('');
   const [commissionBasis,setCommissionBasis] = useState('');
   const ratePreview=parseCommissionPercentage(commissionRate);
@@ -172,7 +174,7 @@ export function CommissionsModule() {
 
   async function createCommission(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!organizationId || !user || !can(PERMISSIONS.COMMISSIONS_CREATE)) return;
+    if (!organizationId || !user || !can(PERMISSIONS.COMMISSIONS_CREATE) || saving || createInFlight.current) return;
     if (loadingOptions || dealsLoadError || deals.length === 0) {
       setMessage(dealsLoadError
         ? 'No se pudo comprobar el listado de negocios. Revisa los permisos y vuelve a actualizar.'
@@ -206,31 +208,49 @@ export function CommissionsModule() {
       return;
     }
 
-    const { error } = await supabase.from('commissions').insert({
-      organization_id: organizationId,
-      deal_id: selectedDealId,
-      beneficiary_user_id: beneficiaryId || null,
-      commission_type: String(form.get('commission_type') ?? 'AGENT'),
-      percentage: rate,
-      calculation_basis: basis,
-      amount,
-      currency: branding.currency || 'COP',
-      status: 'PENDING',
-      due_date: String(form.get('due_date') ?? '').trim() || null,
-      notes: String(form.get('notes') ?? '').trim() || null,
-      created_by: user.id,
+    const currency = branding.currency || 'COP';
+    const deal = deals.find(d => d.id === selectedDealId);
+    const confirmation = commissionConfirmationMessage({
+      action:'Confirmar comisión asignada',
+      deal: deal?.properties?.code || 'Negocio seleccionado',
+      beneficiary: beneficiaryId ? (profileNames[beneficiaryId] || beneficiaryId) : 'Sin usuario específico',
+      type: etiquetaES(requestedType), basis, rate, amount, currency,
     });
+    if (!window.confirm(confirmation)) return;
+    createInFlight.current = true;
+    setSaving(true);
+    try {
+      const { error } = await supabase.from('commissions').insert({
+        organization_id: organizationId,
+        deal_id: selectedDealId,
+        beneficiary_user_id: beneficiaryId || null,
+        commission_type: String(form.get('commission_type') ?? 'AGENT'),
+        percentage: rate,
+        calculation_basis: basis,
+        amount,
+        currency: branding.currency || 'COP',
+        status: 'PENDING',
+        due_date: String(form.get('due_date') ?? '').trim() || null,
+        notes: String(form.get('notes') ?? '').trim() || null,
+        created_by: user.id,
+      });
 
-    if (error) {
-      setMessage(error.message);
-      return;
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+
+      setMessage('Comisión creada correctamente.');
+      setShowCreate(false);
+      setCommissionRate('');setCommissionBasis('');
+      formElement.reset();
+      await load();
+    } catch {
+      setMessage('No se pudo confirmar el registro. Actualiza la lista antes de volver a intentar.');
+    } finally {
+      createInFlight.current = false;
+      setSaving(false);
     }
-
-    setMessage('Comisión creada correctamente.');
-    setShowCreate(false);
-    setCommissionRate('');setCommissionBasis('');
-    formElement.reset();
-    await load();
   }
 
   async function verifyCommissionStatus(id:string,expected:string):Promise<boolean> {
@@ -287,7 +307,12 @@ export function CommissionsModule() {
     if(reason.trim().length<10 || reason.trim().length>500){
       setMessage('Es obligatorio justificar la operación con 10 a 500 caracteres.');return;
     }
-    if(status==='PAID'&&!window.confirm('¿Confirmas con soporte que la comisión ya fue efectivamente pagada? Esta marca será inmutable y requerirá revisión administrativa para cualquier corrección.'))return;
+    if(status==='PAID'&&!window.confirm(
+      '¿Confirmas con soporte que la comisión ya fue efectivamente pagada?\n\n'+
+      'Importe a registrar como pagado: '+formatMoney(row.amount,row.currency)+'\n'+
+      'Beneficiario: '+(row.beneficiary_user_id ? (profileNames[row.beneficiary_user_id]||row.beneficiary_user_id) : 'Sin usuario específico')+'\n\n'+
+      'Esta acción no transfiere dinero. El registro será inmutable y requerirá revisión administrativa para cualquier corrección.'
+    ))return;
     setSaving(true);setMessage('');
     try {
       const {error}=status==='PAID'
@@ -321,7 +346,16 @@ export function CommissionsModule() {
       setMessage('Verifica la base, porcentaje, negocio y beneficiario; el motivo debe tener 10 a 500 caracteres.');
       return;
     }
-    if(!window.confirm('¿Guardar la corrección auditada de esta comisión no pagada?'))return;
+    const amount=commissionValueFromRate(basis,rate);
+    if(!Number.isFinite(amount)){setMessage('Importe de comisión inválido.');return;}
+    const deal=deals.find(d=>d.id===dealId);
+    if(!window.confirm(commissionConfirmationMessage({
+      action:'Confirmar corrección auditada de comisión',
+      deal:deal?.properties?.code||'Negocio seleccionado',
+      beneficiary:beneficiary?(profileNames[beneficiary]||beneficiary):'Sin usuario específico',
+      type:etiquetaES(String(f.get('commission_type')??'AGENT')),
+      basis,rate,amount,currency:row.currency||branding.currency||'COP',
+    })))return;
     setSaving(true);setMessage('');
     try {
       const {error}=await supabase.rpc('edit_unpaid_commission',{
@@ -596,7 +630,7 @@ export function CommissionsModule() {
             >
               Cancelar
             </button>
-            <button type="submit" disabled={loadingOptions || dealsLoadError || deals.length === 0} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="submit" disabled={saving || loadingOptions || dealsLoadError || deals.length === 0} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
               Guardar comisión
             </button>
           </div>
