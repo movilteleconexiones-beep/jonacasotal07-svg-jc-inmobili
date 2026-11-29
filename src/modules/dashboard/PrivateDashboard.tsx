@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   ArrowUpRight,
@@ -137,10 +137,13 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
   const [licenseRetry, setLicenseRetry] = useState(0);
 
   const organizationId = activeMembership?.organization.id;
+  const activeOrganizationRef = useRef(organizationId);
+  activeOrganizationRef.current = organizationId;
   const billingOwner = activeMembership?.billing.can_manage_billing ?? false;
   useEffect(()=>{setAppliedPalette(null);setBrandingNotice('');},[organizationId]);
   // Once leaving settings, reload persisted branding and remove the local override.
   useEffect(()=>{if(view!=='SETTINGS')setAppliedPalette(null);},[view]);
+  useEffect(()=>{if(scopedPalette && branding.primaryColor===scopedPalette.primary && branding.secondaryColor===scopedPalette.secondary)setAppliedPalette(null);},[scopedPalette,branding.primaryColor,branding.secondaryColor]);
   const licenseScope = `${organizationId ?? ''}:${user?.id ?? ''}`;
   // Never render owner operations before checking terms for this exact session/tenant.
   const licenseCheckLoading = billingOwner && (licenseCheckPending || licenseCheckedScope !== licenseScope);
@@ -602,7 +605,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
           {view === 'DEALS' && !termsRequired && can(PERMISSIONS.DEALS_VIEW) && <DealsModule />}
           {view === 'IMPORT' && !termsRequired && (can(PERMISSIONS.CLIENTS_CREATE) || can(PERMISSIONS.PROPERTIES_CREATE)) && <DataImportCenter />}
           {view === 'USERS' && !termsRequired && can(PERMISSIONS.USERS_VIEW) && <UsersRolesModule />}
-          {view === 'SETTINGS' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && <SettingsModule key={organizationId} onPaletteApplied={palette=>{ if(organizationId){setAppliedPalette({organizationId,...palette});void refreshBranding();} }} />}
+          {view === 'SETTINGS' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && <SettingsModule key={organizationId} onPaletteApplied={palette=>{ if(organizationId && activeOrganizationRef.current===organizationId){setAppliedPalette({organizationId,...palette});void refreshBranding();} }} />}
           {view === 'PRIVACY' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && can(PERMISSIONS.SETTINGS_EDIT) && <PrivacyPolicyDraftModule key={organizationId} onClose={() => setView('SETTINGS')} />}
           {view === 'LICENSE' && (billingOwner || can(PERMISSIONS.SETTINGS_VIEW)) && (
             <>

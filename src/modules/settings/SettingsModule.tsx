@@ -175,11 +175,11 @@ export function SettingsModule({ onPaletteApplied }: { onPaletteApplied?: (palet
       const resolvedLogo = localLogo ? await uploadBrandImage(localLogo, 'logo', organizationId) : safeBrandUrl(logoUrl);
       if (!resolvedLogo) throw new Error('Selecciona una imagen válida del logo.');
       if (localLogo) { setLogoUrl(resolvedLogo); setLocalLogo(null); }
-      const {data,error} = await supabase.from('organization_branding').upsert({
-        organization_id: organizationId, logo_url: resolvedLogo,
+      const {data,error} = await supabase.from('organization_branding').update({
+        logo_url: resolvedLogo,
         primary_color: palette.primary, secondary_color: palette.secondary,
         updated_at: new Date().toISOString(),
-      }, {onConflict:'organization_id'}).select('organization_id,logo_url,primary_color,secondary_color').single();
+      }).eq('organization_id',organizationId).select('organization_id,logo_url,primary_color,secondary_color').single();
       if (error || !data || data.organization_id !== organizationId ||
         data.logo_url !== resolvedLogo || data.primary_color !== palette.primary || data.secondary_color !== palette.secondary)
         throw new Error('No se pudieron confirmar los colores guardados. Revisa los permisos o vuelve a intentar.');

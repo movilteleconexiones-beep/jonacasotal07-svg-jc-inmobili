@@ -111,6 +111,9 @@ test('adapt action writes just selected logo and palette, verifies persistence a
  const action=settings.slice(settings.indexOf('  async function adaptLogoColors()'),settings.indexOf('  async function savePublicSlug()'));
  assert.match(action,/localLogo \? localLogo.palette : await paletteFromLogoUrl\(logoUrl\)/);
  assert.match(action,/logo_url: resolvedLogo/);
+ assert.match(action,/\.update\(\{/);
+ assert.match(action,/\.eq\('organization_id',organizationId\)/);
+ assert.doesNotMatch(action,/\.upsert\(/);
  assert.match(action,/primary_color: palette.primary, secondary_color: palette.secondary/);
  assert.match(action,/data.organization_id !== organizationId/);
  assert.match(action,/onPaletteApplied\?\.\(palette\)/);
