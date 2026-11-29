@@ -44,6 +44,26 @@ JS
 n=0
 while IFS='|' read -r version file transaction; do
  [[ "$version" =~ ^[0-9]{14}$ && -f "$file" ]]
+ if [[ "$version" == '20261124054538' ]]; then
+   # Reproduce the historical G07 pre-install freeze in the disposable database,
+   # using exact reviewed operational SQL (not ledger entries).
+   node --input-type=module <<'JS'
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+for(const [file,expected] of [
+ ['security/ops/g07_freeze_public_consignment_until_approved.sql','dc53882a1731a7259df918914b76dd03f744c05d'],
+ ['security/ops/g07_freeze_unapproved_public_crm_acl.sql','e6b74ea11841c1d8c22a027164e0396aaf3113e6']
+]) {
+ const body=readFileSync(file);
+ if(createHash('sha1').update('blob '+body.length+'\0').update(body).digest('hex')!==expected)throw Error('G07 freeze provenance drift');
+}
+JS
+   [[ "$("${psql_cmd[@]}" -qAt -c 'SELECT count(*) FROM auth.users')" == 0 ]]
+   "${psql_cmd[@]}" -q -c 'UPDATE private.property_intake_sites SET enabled=false WHERE enabled'
+   "${psql_cmd[@]}" -q -f security/ops/g07_freeze_public_consignment_until_approved.sql
+   "${psql_cmd[@]}" -q -f security/ops/g07_freeze_unapproved_public_crm_acl.sql
+   echo 'PASS G07 historical operational freeze reproduced in disposable PG17 only'
+ fi
  if [[ "$version" == '20261129082708' ]]; then
    # Historical release preconditions require a synthetic LIVE config. This is
    # local PG17 without API endpoints, secrets, tenants or gateway calls.
