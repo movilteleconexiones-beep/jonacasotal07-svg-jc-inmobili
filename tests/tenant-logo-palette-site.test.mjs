@@ -61,7 +61,8 @@ test('palette write is limited to the active tenant and settings.edit permission
   assert.match(dashboard, /from\('organization_branding'\)\.upsert\(\{/);
   assert.match(dashboard, /organization_id: organizationId/);
   assert.match(dashboard, /onConflict: 'organization_id'/);
-  assert.match(settings, /logo_url: logoUrl\.trim\(\) \? safeBrandUrl\(logoUrl\) : null/);
+  assert.match(settings, /logo_url: resolvedLogoUrl/);
+  assert.match(settings, /public_hero_url: resolvedHeroUrl/);
   assert.match(settings, /primary_color: safeTenantColor\(primaryColor, TENANT_DEFAULT_PRIMARY\)/);
   assert.match(settings, /secondary_color: safeTenantColor\(secondaryColor, TENANT_DEFAULT_SECONDARY\)/);
   assert.match(settings, /El sitio web debe empezar por https/);
@@ -73,4 +74,35 @@ test('switching organizations rejects slow stale branding loads', () => {
   assert.match(hook, /if \(version !== loadVersion\.current\) return/);
   assert.match(hook, /setBranding\(\{ \.\.\.DEFAULTS, companyName:/);
   assert.match(hook, /\+\+loadVersion\.current;\s*window\.removeEventListener/);
+});
+
+import { validateBrandImage, brandImagePath, BRAND_IMAGE_MAX_BYTES } from '../src/core/tenant-brand-image.ts';
+test('local branding image types, limits and immutable tenant-specific paths', () => {
+  const org='12345678-1234-1234-1234-123456789abc', id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  assert.doesNotThrow(()=>validateBrandImage({type:'image/png',size:500}));
+  assert.throws(()=>validateBrandImage({type:'image/svg+xml',size:500}));
+  assert.throws(()=>validateBrandImage({type:'image/png',size:0}));
+  assert.throws(()=>validateBrandImage({type:'image/webp',size:BRAND_IMAGE_MAX_BYTES+1}));
+  assert.equal(brandImagePath(org,'hero',id,'image/webp'),org+'/hero/'+id+'.webp');
+  assert.equal(brandImagePath(org,'logo',id,'image/png'),org+'/logo/'+id+'.png');
+  assert.throws(()=>brandImagePath('../foreign','logo',id,'image/png'));
+  assert.throws(()=>brandImagePath(org,'../hero',id,'image/png'));
+  assert.match(settings,/type="file" accept="image\/png,image\/jpeg,image\/webp"/);
+  assert.match(settings,/selectBrandImage\(file, 'logo'\)/);
+  assert.match(settings,/selectBrandImage\(file, 'hero'\)/);
+  assert.match(settings,/upsert: false/);
+  assert.match(settings,/setPrimaryColor\(image\.palette\.primary\)/);
+  assert.match(settings,/URL\.revokeObjectURL\(url\)/);
+  const sql=readFileSync(new URL('../docs/ops/pending-sql/tenant_brand_public_images.sql',import.meta.url),'utf8');
+  assert.match(sql,/FOR INSERT TO authenticated/);
+  assert.match(sql,/public\.is_org_member\(o\.id\)/);
+  assert.match(sql,/public\.has_org_permission\(o\.id,'settings\.edit'\)/);
+  assert.doesNotMatch(sql,/FOR (UPDATE|DELETE|ALL)/);
+});
+
+test('clicking logo preview opens the enabled native file selector',()=>{
+  assert.match(settings,/id="brand-logo-file"/);
+  assert.match(settings,/aria-label="Seleccionar o cambiar el logo"/);
+  assert.match(settings,/document\.getElementById\('brand-logo-file'\)\?\.click\(\)/);
+  assert.match(settings,/id="brand-hero-file"/);
 });

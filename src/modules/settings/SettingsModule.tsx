@@ -6,6 +6,8 @@ import { getCountryOption, LATAM_COUNTRIES } from '../../core/countries';
 import { useTenantBranding } from '../../core/use-tenant-branding';
 import { paletteFromLogoUrl, safeBrandUrl, safeTenantColor, TENANT_DEFAULT_PRIMARY, TENANT_DEFAULT_SECONDARY } from '../../core/tenant-palette';
 import { supabase } from '../../lib/supabase';
+import { TenantLogo } from '../../components/TenantLogo';
+import { prepareBrandImage, brandImagePath, BRAND_IMAGE_BUCKET, type PreparedBrandImage, type BrandImageKind } from '../../core/tenant-brand-image';
 import type { PublicAgencyService } from '../../core/public-agency-content';
 import { parsePublicPageContent, safePrivacyPolicyDocumentUrl, validPublicPageContent, type PublicPageContent } from '../../core/public-page-content';
 import { tenantPublicPath } from '../../core/public-tenant-route';
@@ -36,6 +38,11 @@ export function SettingsModule() {
   const [publicPage, setPublicPage] = useState<PublicPageContent>(parsePublicPageContent(null));
   const [website, setWebsite] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
+  const [localLogo, setLocalLogo] = useState<PreparedBrandImage | null>(null);
+  const [localHero, setLocalHero] = useState<PreparedBrandImage | null>(null);
+  const logoPreview = useImagePreview(localLogo);
+  const heroPreview = useImagePreview(localHero);
+  useEffect(() => { setLocalLogo(null); setLocalHero(null); }, [organizationId]);
   const [primaryColor, setPrimaryColor] = useState(TENANT_DEFAULT_PRIMARY);
   const [secondaryColor, setSecondaryColor] = useState(TENANT_DEFAULT_SECONDARY);
   const [sampling, setSampling] = useState(false);
@@ -117,12 +124,49 @@ export function SettingsModule() {
     setTimezone(profile.timezone);
   }
 
-  async function adaptLogoColors() {
-    if (!can('settings.edit') || !logoUrl.trim() || sampling) return;
+  async function selectBrandImage(file: File, kind: BrandImageKind) {
+    if (!organizationId || !can('settings.edit') || sampling || saving) return;
     setSampling(true);
     setMessage('');
     try {
-      const palette = await paletteFromLogoUrl(logoUrl);
+      const image = await prepareBrandImage(file, kind);
+      if (kind === 'logo') {
+        setLocalLogo(image);
+        if (image.palette) {
+          setPrimaryColor(image.palette.primary);
+          setSecondaryColor(image.palette.secondary);
+        }
+        setMessage(image.palette
+          ? 'Logo seleccionado y colores detectados. Guarda la configuración para publicar.'
+          : 'Logo seleccionado. Puedes elegir los colores manualmente y guardar para publicar.');
+      } else {
+        setLocalHero(image);
+        setMessage('Imagen de portada seleccionada. Guarda la configuración para publicarla.');
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No fue posible abrir la imagen.');
+    } finally { setSampling(false); }
+  }
+
+  async function uploadBrandImage(image: PreparedBrandImage, kind: BrandImageKind, orgId: string) {
+    const path = brandImagePath(orgId, kind, crypto.randomUUID(), image.blob.type);
+    const bucket = supabase.storage.from(BRAND_IMAGE_BUCKET);
+    const { error } = await bucket.upload(path, image.blob, {
+      contentType: image.blob.type, cacheControl: '86400', upsert: false,
+    });
+    if (error) throw new Error('No se pudo subir la imagen: ' + error.message);
+    const url = safeBrandUrl(bucket.getPublicUrl(path).data.publicUrl);
+    if (!url) throw new Error('No se pudo generar una dirección pública HTTPS para la imagen.');
+    return url;
+  }
+
+  async function adaptLogoColors() {
+    if (!can('settings.edit') || (!localLogo && !logoUrl.trim()) || sampling || saving) return;
+    setSampling(true);
+    setMessage('');
+    try {
+      const palette = localLogo ? localLogo.palette : await paletteFromLogoUrl(logoUrl);
+      if (!palette) throw new Error('El logo no tiene un color identificable. Selecciona los colores manualmente.');
       setPrimaryColor(palette.primary);
       setSecondaryColor(palette.secondary);
       setMessage('Colores detectados. Comprueba la vista previa y pulsa Guardar configuración.');
@@ -168,16 +212,16 @@ export function SettingsModule() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!organizationId || !can('settings.edit')) return;
+    if (!organizationId || !can('settings.edit') || saving || sampling) return;
     if (website.trim() && !safeBrandUrl(website)) {
       setMessage('El sitio web debe empezar por https:// y ser una dirección válida.');
       return;
     }
-    if (logoUrl.trim() && !safeBrandUrl(logoUrl)) {
+    if (!localLogo && logoUrl.trim() && !safeBrandUrl(logoUrl)) {
       setMessage('El logo debe estar alojado en una dirección HTTPS válida.');
       return;
     }
-    if (publicHeroUrl.trim() && !safeBrandUrl(publicHeroUrl)) {
+    if (!localHero && publicHeroUrl.trim() && !safeBrandUrl(publicHeroUrl)) {
       setMessage('La portada necesita una imagen HTTPS pública válida.');
       return;
     }
@@ -202,6 +246,19 @@ export function SettingsModule() {
     setSaving(true);
     setMessage('');
 
+    try {
+    let resolvedLogoUrl = logoUrl.trim() ? safeBrandUrl(logoUrl) : null;
+    let resolvedHeroUrl = publicHeroUrl.trim() ? safeBrandUrl(publicHeroUrl) : null;
+    if (localLogo) {
+      resolvedLogoUrl = await uploadBrandImage(localLogo, 'logo', organizationId);
+      setLogoUrl(resolvedLogoUrl);
+      setLocalLogo(null);
+    }
+    if (localHero) {
+      resolvedHeroUrl = await uploadBrandImage(localHero, 'hero', organizationId);
+      setPublicHeroUrl(resolvedHeroUrl);
+      setLocalHero(null);
+    }
     const countryResult = await supabase.rpc('set_organization_country', {
       target_org: organizationId,
       target_country_code: country,
@@ -225,13 +282,13 @@ export function SettingsModule() {
           company_name: companyName.trim(),
           public_headline: publicHeadline.trim() || null,
           public_description: publicDescription.trim() || null,
-          public_hero_url: publicHeroUrl.trim() ? safeBrandUrl(publicHeroUrl) : null,
+          public_hero_url: resolvedHeroUrl,
           public_office_address: publicOfficeAddress.trim() || null,
           public_services: publicServices.map(s => ({ title: s.title.trim(), description: s.description.trim() })),
           public_page_content: publicPage,
           software_name: softwareName.trim(),
           website: website.trim() ? safeBrandUrl(website) : null,
-          logo_url: logoUrl.trim() ? safeBrandUrl(logoUrl) : null,
+          logo_url: resolvedLogoUrl,
           primary_color: safeTenantColor(primaryColor, TENANT_DEFAULT_PRIMARY),
           secondary_color: safeTenantColor(secondaryColor, TENANT_DEFAULT_SECONDARY),
           phone: phone.trim() || null,
@@ -277,7 +334,9 @@ export function SettingsModule() {
       });
     }
 
-    setSaving(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No fue posible guardar la configuración.');
+    } finally { setSaving(false); }
   }
 
   return (
@@ -330,18 +389,25 @@ export function SettingsModule() {
           <div className="font-semibold">Logo y colores de tu inmobiliaria</div>
           <p className="mt-1 text-xs text-slate-600">Tu logo se mostrará en la cabecera del panel inmobiliario, sin cambiar la marca de INMOJCO ni la administración central.</p>
           <div className="mt-3">
-            <Field label="Dirección HTTPS de la imagen del logo" value={logoUrl} onChange={setLogoUrl} type="url" />
+            <BrandImageInput id="brand-logo-file" label="Seleccionar imagen del logo" disabled={sampling || saving || !can('settings.edit')}
+              pending={Boolean(localLogo)} onSelect={file => void selectBrandImage(file, 'logo')} onCancel={() => setLocalLogo(null)} />
+            <div className="mt-3">
+              <Field label="Dirección HTTPS de la imagen del logo (opcional)" value={logoUrl}
+                onChange={value => { setLocalLogo(null); setLogoUrl(value); }} type="url" disabled={sampling || saving || !can('settings.edit')} />
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="flex h-20 w-28 items-center justify-center overflow-hidden rounded-xl border bg-white">
-              {safeBrandUrl(logoUrl) ? <img src={safeBrandUrl(logoUrl) ?? ''} alt="Vista previa del logo" className="max-h-full max-w-full object-contain p-2" /> :
-                <span className="text-center text-xs text-slate-500">Sin logo</span>}
-            </div>
-            <button type="button" onClick={() => void adaptLogoColors()} disabled={sampling || saving || !can('settings.edit') || !safeBrandUrl(logoUrl)} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
+            <button type="button" aria-label="Seleccionar o cambiar el logo" title="Haz clic para seleccionar el logo"
+              disabled={sampling || saving || !can('settings.edit')}
+              onClick={() => document.getElementById('brand-logo-file')?.click()}
+              className="flex h-20 w-28 items-center justify-center overflow-hidden rounded-xl border bg-white hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50">
+              <TenantLogo src={localLogo ? logoPreview : safeBrandUrl(logoUrl)} organizationName={companyName || 'tu inmobiliaria'} />
+            </button>
+            <button type="button" onClick={() => void adaptLogoColors()} disabled={sampling || saving || !can('settings.edit') || (!localLogo && !safeBrandUrl(logoUrl))} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
               {sampling ? 'Analizando logo…' : 'Adaptar colores al logo'}
             </button>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Si el servidor de la imagen impide leer sus colores, puedes elegirlos manualmente. El logo debe ser accesible públicamente mediante HTTPS.</p>
+          <p className="mt-2 text-xs text-slate-500">Los logos seleccionados del equipo se analizan en tu navegador. Si un logo externo no permite leer sus colores, puedes elegirlos manualmente.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">Color principal
               <input aria-label="Color principal de la inmobiliaria" type="color" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="mt-2 block h-11 w-full cursor-pointer rounded-lg border" />
@@ -363,7 +429,15 @@ export function SettingsModule() {
               className="mt-2 block w-full rounded-xl border border-stone-300 px-3 py-2.5"
               value={publicDescription} onChange={e => setPublicDescription(e.target.value)} />
           </label>
-          <Field label="Imagen principal de la portada (URL HTTPS)" type="url" value={publicHeroUrl} onChange={setPublicHeroUrl} />
+          <BrandImageInput id="brand-hero-file" label="Seleccionar imagen principal de la portada" disabled={sampling || saving || !can('settings.edit')}
+            pending={Boolean(localHero)} onSelect={file => void selectBrandImage(file, 'hero')} onCancel={() => setLocalHero(null)} />
+          {(heroPreview || safeBrandUrl(publicHeroUrl)) && (
+            <div className="h-40 w-full overflow-hidden rounded-xl border bg-white flex items-center justify-center">
+              <TenantLogo src={localHero ? heroPreview : safeBrandUrl(publicHeroUrl)} organizationName="la portada pública" />
+            </div>
+          )}
+          <Field label="Imagen principal de la portada (URL HTTPS opcional)" type="url" value={publicHeroUrl}
+            onChange={value => { setLocalHero(null); setPublicHeroUrl(value); }} disabled={sampling || saving || !can('settings.edit')} />
           <Field label="Dirección de atención pública (opcional)" value={publicOfficeAddress} onChange={setPublicOfficeAddress} />
           <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-4">
             <div>
@@ -594,7 +668,7 @@ export function SettingsModule() {
         <div className="md:col-span-2 flex justify-end">
           <button
             type="submit"
-            disabled={saving || !can('settings.edit')}
+            disabled={saving || sampling || !can('settings.edit')}
             className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
@@ -604,6 +678,36 @@ export function SettingsModule() {
       </form>
     </section>
   );
+}
+
+function useImagePreview(image: PreparedBrandImage | null) {
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!image) { setPreview(null); return; }
+    const url = URL.createObjectURL(image.blob);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+  return preview;
+}
+
+function BrandImageInput({id, label, disabled, pending, onSelect, onCancel}: {
+  id: string; label: string; disabled: boolean; pending: boolean;
+  onSelect: (file: File) => void; onCancel: () => void;
+}) {
+  return <div>
+    <label className="block text-sm font-medium">{label}
+      <input id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled}
+        onChange={e => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (file) onSelect(file);
+        }}
+        className="mt-2 block w-full rounded-xl border border-stone-300 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-white disabled:opacity-50" />
+    </label>
+    <p className="mt-1 text-xs text-slate-500">PNG, JPG o WEBP, hasta 5 MB. Solo selecciona imágenes destinadas al público. Se publican al guardar.</p>
+    {pending && <button type="button" disabled={disabled} onClick={onCancel} className="mt-2 text-sm underline">Cancelar selección de imagen</button>}
+  </div>;
 }
 
 function Field({
