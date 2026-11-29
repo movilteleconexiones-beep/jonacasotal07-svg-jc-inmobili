@@ -518,7 +518,8 @@ export function CommissionsModule() {
       : new Intl.NumberFormat(branding.locale || 'es-CO', {
           style: 'currency',
           currency: currency || branding.currency || 'COP',
-          maximumFractionDigits: 0,
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
         }).format(amount);
 
   return (
