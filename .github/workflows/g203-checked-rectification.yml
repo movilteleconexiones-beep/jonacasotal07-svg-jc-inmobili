@@ -1,0 +1,41 @@
+name: G203 real RPC lease rectification race
+on:
+  pull_request:
+    paths:
+      - 'docs/ops/pending-sql/g203_*active_lease_rectification.sql'
+      - 'security/tests/g203_checked_rectification_race.sh'
+      - 'src/modules/finance/ActiveLeaseCorrection.tsx'
+      - 'tests/g203-checked-rectification.test.mjs'
+      - '.github/workflows/g203-checked-rectification.yml'
+permissions:
+  contents: read
+jobs:
+  pg17:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: jco_rectification_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jco_rectification_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci_password
+      PGDATABASE: jco_rectification_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/g203-checked-rectification.test.mjs
+      - run: bash security/tests/g203_checked_rectification_race.sh

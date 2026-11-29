@@ -5,7 +5,7 @@ import { rentalCanonDifference, rentalCanonWarning } from '../../core/rental-can
 import { isSignedLeaseDocument, SIGNED_LEASE_BUCKET, type SignedLeaseDocumentRef } from '../../core/signed-lease-pdf';
 import { supabase } from '../../lib/supabase';
 
-type Lease={id:string;contract_number:string|null;monthly_rent:number;status:string;end_date:string|null;start_date:string;property_id:string};
+type Lease={id:string;contract_number:string|null;monthly_rent:number;status:string;end_date:string|null;start_date:string;property_id:string;updated_at:string};
 type Property={id:string;code:string;price:number|null;operation_type:string};
 type SignedEvidence=SignedLeaseDocumentRef&{id:string;title:string;created_at:string};
 const fieldClass='mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2';
@@ -43,7 +43,7 @@ export function ActiveLeaseCorrection({organizationId}:{organizationId:string}) 
       try{
         const [leaseResult,documentResult,propertyResult]=await Promise.all([
           supabase.from('leases')
-            .select('id,contract_number,monthly_rent,status,start_date,end_date,property_id')
+            .select('id,contract_number,monthly_rent,status,start_date,end_date,property_id,updated_at')
             .eq('organization_id',organizationId).in('status',['ACTIVE','RENEWAL']).limit(501),
           supabase.from('documents')
             .select('id,title,organization_id,entity_type,entity_id,document_type,storage_bucket,storage_path,created_at')
@@ -110,12 +110,13 @@ export function ActiveLeaseCorrection({organizationId}:{organizationId:string}) 
     setBusy(true);setError('');setNotice('');
     try{
       // Guard against editing a stale snapshot after another administrator's correction.
-      // This is a UX safeguard; the RPC still needs server-side concurrency control.
+      // The checked RPC repeats this validation under its row lock.
       const {data:freshLease,error:leaseError}=await supabase.from('leases')
-        .select('monthly_rent,end_date,contract_number,status,property_id')
+        .select('monthly_rent,end_date,contract_number,status,property_id,updated_at')
         .eq('organization_id',organizationId).eq('id',selectedLease.id).maybeSingle();
       if(leaseError||!freshLease||!['ACTIVE','RENEWAL'].includes(freshLease.status)||
          freshLease.property_id!==selectedLease.property_id||
+         freshLease.updated_at!==selectedLease.updated_at||freshLease.status!==selectedLease.status||
          Number(freshLease.monthly_rent)!==Number(selectedLease.monthly_rent)||
          (freshLease.end_date||null)!==(selectedLease.end_date||null)||
          (freshLease.contract_number||null)!==(selectedLease.contract_number||null)){
@@ -143,8 +144,11 @@ export function ActiveLeaseCorrection({organizationId}:{organizationId:string}) 
         corrected_rent:rent,corrected_end_date:contractEnd||null,
         corrected_contract_number:contractNumber,
         supporting_signed_document:selectedEvidence,correction_reason:reason,
+        expected_snapshot:{updated_at:selectedLease.updated_at,monthly_rent:Number(selectedLease.monthly_rent),
+          end_date:selectedLease.end_date,contract_number:selectedLease.contract_number,
+          status:selectedLease.status,property_id:selectedLease.property_id},
       });
-      if(saveError){setError('No se guardó la corrección: '+saveError.message);return;}
+      if(saveError){setError(saveError.code==='PT409'?'El contrato cambió. Actualiza la pantalla y revisa los datos antes de corregir.':'No se guardó la corrección: '+saveError.message);return;}
       setNotice('Contrato activo rectificado con auditoría. Revisa los cobros y los otrosí vigentes.');
       setRevision(x=>x+1);
       window.dispatchEvent(new Event('tenant-rent-updated'));
