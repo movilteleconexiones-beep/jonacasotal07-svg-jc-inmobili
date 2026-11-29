@@ -60,6 +60,11 @@ for(const [file,expected] of [
 JS
    [[ "$("${psql_cmd[@]}" -qAt -c 'SELECT count(*) FROM auth.users')" == 0 ]]
    "${psql_cmd[@]}" -q -c 'UPDATE private.property_intake_sites SET enabled=false WHERE enabled'
+   # The historical freeze explicitly preserved this pre-existing service grant.
+   # Hosted default ACLs are absent in the local stub. Restore only this
+   # documented prerequisite in the empty disposable database, not public access.
+   "${psql_cmd[@]}" -q -c "GRANT EXECUTE ON FUNCTION public.submit_property_consignment(text,uuid,jsonb) TO service_role"
+   [[ "$("${psql_cmd[@]}" -qAt -c "SELECT has_function_privilege('anon','public.tenant_public_catalog(text)','EXECUTE') AND has_function_privilege('service_role','public.submit_property_consignment(text,uuid,jsonb)','EXECUTE')")" == t ]]
    "${psql_cmd[@]}" -q -f security/ops/g07_freeze_public_consignment_until_approved.sql
    "${psql_cmd[@]}" -q -f security/ops/g07_freeze_unapproved_public_crm_acl.sql
    echo 'PASS G07 historical operational freeze reproduced in disposable PG17 only'
