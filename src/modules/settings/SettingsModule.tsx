@@ -21,7 +21,7 @@ interface ComplianceInfo {
   summary?: string;
 }
 
-export function SettingsModule() {
+export function SettingsModule({ onPaletteApplied }: { onPaletteApplied?: (palette: { primary: string; secondary: string }) => void } = {}) {
   const { activeMembership, can, refreshMemberships } = useAuth();
   const { branding, refresh } = useTenantBranding();
   const organizationId = activeMembership?.organization.id;
@@ -46,6 +46,7 @@ export function SettingsModule() {
   const [primaryColor, setPrimaryColor] = useState(TENANT_DEFAULT_PRIMARY);
   const [secondaryColor, setSecondaryColor] = useState(TENANT_DEFAULT_SECONDARY);
   const [sampling, setSampling] = useState(false);
+  const [paletteNotice, setPaletteNotice] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
@@ -132,6 +133,7 @@ export function SettingsModule() {
       const image = await prepareBrandImage(file, kind);
       if (kind === 'logo') {
         setLocalLogo(image);
+        setPaletteNotice('Logo seleccionado. Pulsa Adaptar colores al logo para aplicar y publicar la paleta.');
         if (image.palette) {
           setPrimaryColor(image.palette.primary);
           setSecondaryColor(image.palette.secondary);
@@ -161,17 +163,30 @@ export function SettingsModule() {
   }
 
   async function adaptLogoColors() {
-    if (!can('settings.edit') || (!localLogo && !logoUrl.trim()) || sampling || saving) return;
+    if (!organizationId || !can('settings.edit') || (!localLogo && !logoUrl.trim()) || sampling || saving) return;
     setSampling(true);
-    setMessage('');
+    setPaletteNotice('Analizando el logo y aplicando los colores a la página…');
     try {
       const palette = localLogo ? localLogo.palette : await paletteFromLogoUrl(logoUrl);
-      if (!palette) throw new Error('El logo no tiene un color identificable. Selecciona los colores manualmente.');
+      if (!palette) throw new Error('El logo no tiene un color identificable. Selecciona los colores manualmente y guarda la configuración.');
       setPrimaryColor(palette.primary);
       setSecondaryColor(palette.secondary);
-      setMessage('Colores detectados. Comprueba la vista previa y pulsa Guardar configuración.');
+      // Persist only the chosen logo and its palette. Do not save or reset other form edits.
+      const resolvedLogo = localLogo ? await uploadBrandImage(localLogo, 'logo', organizationId) : safeBrandUrl(logoUrl);
+      if (!resolvedLogo) throw new Error('Selecciona una imagen válida del logo.');
+      if (localLogo) { setLogoUrl(resolvedLogo); setLocalLogo(null); }
+      const {data,error} = await supabase.from('organization_branding').update({
+        logo_url: resolvedLogo,
+        primary_color: palette.primary, secondary_color: palette.secondary,
+        updated_at: new Date().toISOString(),
+      }).eq('organization_id',organizationId).select('organization_id,logo_url,primary_color,secondary_color').single();
+      if (error || !data || data.organization_id !== organizationId ||
+        data.logo_url !== resolvedLogo || data.primary_color !== palette.primary || data.secondary_color !== palette.secondary)
+        throw new Error('No se pudieron confirmar los colores guardados. Revisa los permisos o vuelve a intentar.');
+      onPaletteApplied?.(palette);
+      setPaletteNotice('Colores aplicados y guardados. El panel y la portada pública usan esta paleta. El logo conserva su apariencia. Guarda la configuración si tienes otros cambios pendientes.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'No fue posible analizar el logo.');
+      setPaletteNotice(error instanceof Error ? error.message : 'No fue posible adaptar los colores.');
     } finally { setSampling(false); }
   }
 
@@ -403,10 +418,11 @@ export function SettingsModule() {
               className="flex h-20 w-28 items-center justify-center overflow-hidden rounded-xl border bg-white hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50">
               <TenantLogo src={localLogo ? logoPreview : safeBrandUrl(logoUrl)} organizationName={companyName || 'tu inmobiliaria'} />
             </button>
-            <button type="button" onClick={() => void adaptLogoColors()} disabled={sampling || saving || !can('settings.edit') || (!localLogo && !safeBrandUrl(logoUrl))} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
+            <button id="adapt-tenant-logo-colors" type="button" onClick={() => void adaptLogoColors()} disabled={sampling || saving || !can('settings.edit') || (!localLogo && !safeBrandUrl(logoUrl))} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
               {sampling ? 'Analizando logo…' : 'Adaptar colores al logo'}
             </button>
           </div>
+          <p role="status" aria-live="polite" className="mt-2 text-sm font-medium" style={{color:primaryColor}}>{paletteNotice || 'Este botón guarda únicamente el logo y los colores de tu página. La portada y los demás cambios se guardan al final.'}</p>
           <p className="mt-2 text-xs text-slate-500">Los logos seleccionados del equipo se analizan en tu navegador. Si un logo externo no permite leer sus colores, puedes elegirlos manualmente.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">Color principal
@@ -418,6 +434,7 @@ export function SettingsModule() {
           </div>
           <div className="mt-4 rounded-xl p-4 text-sm font-semibold" style={{ backgroundColor: secondaryColor, color: primaryColor, borderLeft: '5px solid ' + primaryColor }}>
             Vista previa de la identidad de tu inmobiliaria
+            <div className="mt-2 flex items-center gap-2"><span className="rounded-lg px-3 py-2 text-white" style={{backgroundColor:primaryColor}}>Menú y botones</span><span>Fondo de tu página</span></div>
           </div>
         </div>
         <div className="md:col-span-2 rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-4">

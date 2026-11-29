@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   ArrowUpRight,
@@ -109,10 +109,12 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
   const { branding, refresh: refreshBranding } = useTenantBranding();
   const [applyingLogoPalette, setApplyingLogoPalette] = useState(false);
   const [brandingNotice, setBrandingNotice] = useState('');
+  const [appliedPalette, setAppliedPalette] = useState<{organizationId:string;primary:string;secondary:string}|null>(null);
+  const scopedPalette = appliedPalette?.organizationId === activeMembership?.organization.id ? appliedPalette : null;
   const logoUrl = safeBrandUrl(branding.logoUrl);
   const websiteUrl = safeBrandUrl(branding.website);
-  const tenantPrimary = safeTenantColor(branding.primaryColor, TENANT_DEFAULT_PRIMARY);
-  const tenantSecondary = safeTenantColor(branding.secondaryColor, TENANT_DEFAULT_SECONDARY);
+  const tenantPrimary = safeTenantColor(scopedPalette?.primary ?? branding.primaryColor, TENANT_DEFAULT_PRIMARY);
+  const tenantSecondary = safeTenantColor(scopedPalette?.secondary ?? branding.secondaryColor, TENANT_DEFAULT_SECONDARY);
   const [view, setView] = useState<DashboardView>('DASHBOARD');
   const [clientPortalMode,setClientPortalMode]=useState(true);
   // Presentation-only: never changes the Supabase token, SQL RLS or user
@@ -135,7 +137,13 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
   const [licenseRetry, setLicenseRetry] = useState(0);
 
   const organizationId = activeMembership?.organization.id;
+  const activeOrganizationRef = useRef(organizationId);
+  activeOrganizationRef.current = organizationId;
   const billingOwner = activeMembership?.billing.can_manage_billing ?? false;
+  useEffect(()=>{setAppliedPalette(null);setBrandingNotice('');},[organizationId]);
+  // Once leaving settings, reload persisted branding and remove the local override.
+  useEffect(()=>{if(view!=='SETTINGS')setAppliedPalette(null);},[view]);
+  useEffect(()=>{if(scopedPalette && branding.primaryColor===scopedPalette.primary && branding.secondaryColor===scopedPalette.secondary)setAppliedPalette(null);},[scopedPalette,branding.primaryColor,branding.secondaryColor]);
   const licenseScope = `${organizationId ?? ''}:${user?.id ?? ''}`;
   // Never render owner operations before checking terms for this exact session/tenant.
   const licenseCheckLoading = billingOwner && (licenseCheckPending || licenseCheckedScope !== licenseScope);
@@ -173,7 +181,9 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
   </label>:null;
 
   async function applyLogoPalette() {
-    if (!organizationId || !can(PERMISSIONS.SETTINGS_EDIT) || !logoUrl || applyingLogoPalette) return;
+    if (!organizationId || !can(PERMISSIONS.SETTINGS_EDIT) || applyingLogoPalette) return;
+    if (view === 'SETTINGS') { document.getElementById('adapt-tenant-logo-colors')?.click(); return; }
+    if (!logoUrl) { navigateToOperationalPanel('SETTINGS'); return; }
     setApplyingLogoPalette(true);
     setBrandingNotice('');
     try {
@@ -332,7 +342,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
           active ? 'bg-slate-900 text-white'
           : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50'
         }`}
-        style={active && branding.primaryColor ? { backgroundColor: tenantPrimary } : undefined}>
+        style={active ? { backgroundColor: tenantPrimary } : undefined}>
         <Icon className="h-5 w-5 shrink-0" />
         <span>{item.label}</span>
         {!item.available && <LockKeyhole className="ml-auto h-3 w-3" aria-hidden="true" />}
@@ -423,8 +433,8 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
   }
 
   return (
-    <div className="min-h-screen bg-stone-100 text-slate-900">
-      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur" style={branding.primaryColor ? { borderBottomColor: tenantPrimary } : undefined}>
+    <div className="min-h-screen bg-stone-100 text-slate-900" data-tenant-theme={organizationId} style={{backgroundColor:tenantSecondary}}>
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur" style={{ borderBottomColor: tenantPrimary, backgroundColor:tenantSecondary }}>
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-white" aria-label="Logo de la inmobiliaria">
@@ -434,7 +444,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                 Panel privado de la inmobiliaria
               </div>
-              <div className="truncate text-lg font-bold" aria-label="Inmobiliaria activa" style={branding.primaryColor ? { color: tenantPrimary } : undefined}>{activeMembership.organization.name}</div>
+              <div className="truncate text-lg font-bold" aria-label="Inmobiliaria activa" style={{ color: tenantPrimary }}>{activeMembership.organization.name}</div>
               <p className="text-xs text-slate-600">{activeMembership.billing.is_test ? 'Cuenta de prueba · Solo datos de esta inmobiliaria' : 'Cuenta inmobiliaria · Solo datos de esta inmobiliaria'}</p>
               {websiteUrl && <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-slate-600 hover:underline">
                 <ExternalLink className="h-3 w-3" /> Sitio web de la inmobiliaria
@@ -449,7 +459,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
                 Más opciones <span aria-hidden="true">⌄</span>
               </summary>
               <div className="absolute right-0 top-full z-50 mt-2 w-64 space-y-2 rounded-xl border border-stone-200 bg-white p-3 shadow-xl">
-                {can(PERMISSIONS.SETTINGS_EDIT) && logoUrl && (
+                {can(PERMISSIONS.SETTINGS_EDIT) && !termsRequired && (
                   <button type="button" onClick={() => void applyLogoPalette()} disabled={applyingLogoPalette}
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-stone-100 disabled:opacity-50">
                     <Palette className="h-4 w-4" /> {applyingLogoPalette ? 'Analizando…' : 'Adaptar colores al logo'}
@@ -527,7 +537,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
       </div>}
       {brandingNotice && <p role="status" className="mx-auto max-w-[1500px] px-4 pt-3 text-sm text-slate-700 md:px-6">{brandingNotice}</p>}
       <div className="mx-auto grid max-w-[1500px] grid-cols-1 gap-5 px-4 py-5 md:px-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="h-fit rounded-2xl border border-stone-200 bg-white p-2">
+        <aside className="h-fit rounded-2xl border border-stone-200 bg-white p-2" style={{borderColor:tenantPrimary}}>
           <nav className="space-y-1" aria-label="Módulos del sistema">
             <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Trabajo diario</p>
             {menuItems.filter(item => !secondaryMenu.has(item.id)).map(renderMenuItem)}
@@ -595,7 +605,7 @@ export function PrivateDashboard({ onClose }: PrivateDashboardProps) {
           {view === 'DEALS' && !termsRequired && can(PERMISSIONS.DEALS_VIEW) && <DealsModule />}
           {view === 'IMPORT' && !termsRequired && (can(PERMISSIONS.CLIENTS_CREATE) || can(PERMISSIONS.PROPERTIES_CREATE)) && <DataImportCenter />}
           {view === 'USERS' && !termsRequired && can(PERMISSIONS.USERS_VIEW) && <UsersRolesModule />}
-          {view === 'SETTINGS' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && <SettingsModule />}
+          {view === 'SETTINGS' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && <SettingsModule key={organizationId} onPaletteApplied={palette=>{ if(organizationId && activeOrganizationRef.current===organizationId){setAppliedPalette({organizationId,...palette});void refreshBranding();} }} />}
           {view === 'PRIVACY' && !termsRequired && can(PERMISSIONS.SETTINGS_VIEW) && can(PERMISSIONS.SETTINGS_EDIT) && <PrivacyPolicyDraftModule key={organizationId} onClose={() => setView('SETTINGS')} />}
           {view === 'LICENSE' && (billingOwner || can(PERMISSIONS.SETTINGS_VIEW)) && (
             <>
