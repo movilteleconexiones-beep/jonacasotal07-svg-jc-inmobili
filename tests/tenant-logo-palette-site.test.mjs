@@ -99,3 +99,10 @@ test('local branding image types, limits and immutable tenant-specific paths', (
   assert.match(sql,/public\.has_org_permission\(o\.id,'settings\.edit'\)/);
   assert.doesNotMatch(sql,/FOR (UPDATE|DELETE|ALL)/);
 });
+
+test('clicking logo preview opens the enabled native file selector',()=>{
+  assert.match(settings,/id="brand-logo-file"/);
+  assert.match(settings,/aria-label="Seleccionar o cambiar el logo"/);
+  assert.match(settings,/document\.getElementById\('brand-logo-file'\)\?\.click\(\)/);
+  assert.match(settings,/id="brand-hero-file"/);
+});

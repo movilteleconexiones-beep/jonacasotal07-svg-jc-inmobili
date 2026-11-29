@@ -389,7 +389,7 @@ export function SettingsModule() {
           <div className="font-semibold">Logo y colores de tu inmobiliaria</div>
           <p className="mt-1 text-xs text-slate-600">Tu logo se mostrará en la cabecera del panel inmobiliario, sin cambiar la marca de INMOJCO ni la administración central.</p>
           <div className="mt-3">
-            <BrandImageInput label="Seleccionar imagen del logo" disabled={sampling || saving || !can('settings.edit')}
+            <BrandImageInput id="brand-logo-file" label="Seleccionar imagen del logo" disabled={sampling || saving || !can('settings.edit')}
               pending={Boolean(localLogo)} onSelect={file => void selectBrandImage(file, 'logo')} onCancel={() => setLocalLogo(null)} />
             <div className="mt-3">
               <Field label="Dirección HTTPS de la imagen del logo (opcional)" value={logoUrl}
@@ -397,9 +397,12 @@ export function SettingsModule() {
             </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="flex h-20 w-28 items-center justify-center overflow-hidden rounded-xl border bg-white">
+            <button type="button" aria-label="Seleccionar o cambiar el logo" title="Haz clic para seleccionar el logo"
+              disabled={sampling || saving || !can('settings.edit')}
+              onClick={() => document.getElementById('brand-logo-file')?.click()}
+              className="flex h-20 w-28 items-center justify-center overflow-hidden rounded-xl border bg-white hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50">
               <TenantLogo src={localLogo ? logoPreview : safeBrandUrl(logoUrl)} organizationName={companyName || 'tu inmobiliaria'} />
-            </div>
+            </button>
             <button type="button" onClick={() => void adaptLogoColors()} disabled={sampling || saving || !can('settings.edit') || (!localLogo && !safeBrandUrl(logoUrl))} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
               {sampling ? 'Analizando logo…' : 'Adaptar colores al logo'}
             </button>
@@ -426,7 +429,7 @@ export function SettingsModule() {
               className="mt-2 block w-full rounded-xl border border-stone-300 px-3 py-2.5"
               value={publicDescription} onChange={e => setPublicDescription(e.target.value)} />
           </label>
-          <BrandImageInput label="Seleccionar imagen principal de la portada" disabled={sampling || saving || !can('settings.edit')}
+          <BrandImageInput id="brand-hero-file" label="Seleccionar imagen principal de la portada" disabled={sampling || saving || !can('settings.edit')}
             pending={Boolean(localHero)} onSelect={file => void selectBrandImage(file, 'hero')} onCancel={() => setLocalHero(null)} />
           {(heroPreview || safeBrandUrl(publicHeroUrl)) && (
             <div className="h-40 w-full overflow-hidden rounded-xl border bg-white flex items-center justify-center">
@@ -688,13 +691,13 @@ function useImagePreview(image: PreparedBrandImage | null) {
   return preview;
 }
 
-function BrandImageInput({label, disabled, pending, onSelect, onCancel}: {
-  label: string; disabled: boolean; pending: boolean;
+function BrandImageInput({id, label, disabled, pending, onSelect, onCancel}: {
+  id: string; label: string; disabled: boolean; pending: boolean;
   onSelect: (file: File) => void; onCancel: () => void;
 }) {
   return <div>
     <label className="block text-sm font-medium">{label}
-      <input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled}
+      <input id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled}
         onChange={e => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
