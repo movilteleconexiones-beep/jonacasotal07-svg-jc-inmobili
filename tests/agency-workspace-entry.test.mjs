@@ -22,7 +22,7 @@ test('public root remains public after sign-in; /app is authenticated backoffice
 test('marketing homepage cannot show before agency session hydration is complete',()=>{
   const app=read('src/App.tsx');
   const dashboard=read('src/modules/dashboard/PrivateDashboard.tsx');
-  assert.match(app,/const \{ user, activeMembership, isPlatformAdmin, loading: authLoading, accessError \} = useAuth\(\)/);
+  assert.match(app,/const \{ user, memberships, activeMembership, isPlatformAdmin, loading: authLoading, accessError \} = useAuth\(\)/);
   assert.match(app,/const agencyWorkspaceRequired = shouldOpenAgencyWorkspace\(/);
   const hydration=app.indexOf('if (authLoading) {');
   const dashboardDecision=app.indexOf('isPrivateDashboardOpen || agencyWorkspaceRequired');
@@ -32,4 +32,14 @@ test('marketing homepage cannot show before agency session hydration is complete
   assert.match(dashboard,/Panel privado de la inmobiliaria/);
   assert.match(dashboard,/\{isPlatformAdmin && <button[\s\S]{0,250}onClick=\{onClose\}[\s\S]{0,290}<Home/);
   assert.match(dashboard,/\{activeMembership\.organization\.name\} · Portal privado/);
+});
+
+test('wrong private URL offers only authenticated membership links instead of opening a foreign panel',()=>{
+ const app=read('src/App.tsx');
+ const auth=read('src/core/auth-context.tsx');
+ assert.match(app,/user && recoveryState === 'restore-membership' && memberships.length > 0/);
+ assert.match(app,/memberships.map\(m => \(/);
+ assert.match(app,/href=\{tenantPrivatePath\(m.organization.slug\)\}/);
+ assert.match(auth,/if \(requestedSlug !== null\) return requestedMembership\?\.organization.id \?\? null/);
+ assert.match(app,/href=\{tenantPrivatePath\(tenantSlug\)\}/);
 });

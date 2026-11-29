@@ -157,7 +157,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setIsPlatformAdmin(!adminError && admin?.user_id === userId);
     if (adminError) console.warn('Unable to verify platform administrator', adminError.message);
     const nextMemberships = await loadMemberships(userId);
-    const requestedSlug = window.location.pathname === '/app'
+    const requestedSlug = (window.location.pathname === '/app' || window.location.pathname === '/app/')
       ? new URLSearchParams(window.location.search).get('inmobiliaria')
       : null;
     const requestedMembership = requestedSlug === null
@@ -298,7 +298,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const membership = memberships.find(item => item.organization.id === organizationId);
     if (!membership) return; // Never navigate to an organization outside the authenticated memberships.
     setActiveOrganizationId(organizationId);
-    if (window.location.pathname === '/app') {
+    if (window.location.pathname === '/app' || window.location.pathname === '/app/') {
       window.history.replaceState(window.history.state, '', tenantPrivatePath(membership.organization.slug));
     }
     setAccessError(null);

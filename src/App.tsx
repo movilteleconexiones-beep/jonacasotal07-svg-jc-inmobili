@@ -441,6 +441,17 @@ export default function App() {
             : 'La sesión está iniciada, pero no se ha podido confirmar una inmobiliaria autorizada. Actualiza el acceso o selecciona tu inmobiliaria.'}
         </p>
         {accessError && <p role="alert" className="text-sm text-red-700">{accessError}</p>}
+        {user && recoveryState === 'restore-membership' && memberships.length > 0 && (
+          <nav aria-label="Tus inmobiliarias autorizadas" className="space-y-2">
+            <p className="text-sm font-semibold">Ingresa por la dirección de tu inmobiliaria:</p>
+            {memberships.map(m => (
+              <a key={m.organization.id} href={tenantPrivatePath(m.organization.slug)}
+                className="block rounded-lg border border-slate-300 p-3 text-sm font-semibold hover:bg-slate-50">
+                {m.organization.name}
+              </a>
+            ))}
+          </nav>
+        )}
         <div className="flex justify-center"><AuthAccessButton showIdentity={false} /></div>
         <a href="/" className="inline-block text-sm font-medium text-slate-700 underline underline-offset-4">
           Volver a la portada
@@ -463,10 +474,9 @@ export default function App() {
         <p>{publicCatalog.loading ? 'Cargando sitio de la inmobiliaria…' :
           publicCatalog.error || 'El sitio de esta inmobiliaria no está disponible.'}</p>
         {!publicCatalog.loading && <div className="flex flex-wrap items-center justify-center gap-3">
-          <a href="/app" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">
+          <a href={tenantPrivatePath(tenantSlug)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">
             Ir al panel privado
           </a>
-          {!user && <AuthAccessButton showIdentity={false} />}
         </div>}
       </div>
     </main>;
