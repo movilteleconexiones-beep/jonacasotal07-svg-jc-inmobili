@@ -1,0 +1,45 @@
+name: Brand images real JWT Storage QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/qa/brand-image-storage.mjs'
+      - '.github/workflows/brand-image-storage.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/qa/brand-image-storage.mjs'
+      - '.github/workflows/brand-image-storage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check scripts/qa/brand-image-storage.mjs
+  storage:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: syntax
+    concurrency: protected-qa-clone
+    environment: qa-clone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: node scripts/qa/brand-image-storage.mjs
+        env:
+          JCO_QA96_SUPABASE_URL: ${{ secrets.JCO_QA96_SUPABASE_URL }}
+          JCO_QA96_PUBLISHABLE_KEY: ${{ secrets.JCO_QA96_PUBLISHABLE_KEY }}
+          JCO_QA96_SECRET_KEY: ${{ secrets.JCO_QA96_SECRET_KEY }}
