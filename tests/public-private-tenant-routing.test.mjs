@@ -22,14 +22,14 @@ test('signed-in tenant can visit its public homepage and private /app independen
 test('public links are tied to the URL, never the signed-in agency',()=>{
   assert.equal(slug('/inmobiliaria/tenant-b','', 'tenant-a'),'tenant-b');
   assert.equal(slug('/inmobiliaria/tenant-b/','', 'tenant-a'),'tenant-b');
-  assert.equal(slug('/?not-a-route','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
+  assert.equal(slug('/tenant-a','?inmobiliaria=tenant-b','tenant-b'),'tenant-a');
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
   assert.equal(slug('/','','tenant-a'),PRINCIPAL_PUBLIC_TENANT_SLUG);
   assert.equal(slug('/','','tenant-a','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
   assert.equal(slug('/','','','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a','deployment-brand'),'tenant-b');
   assert.equal(slug('/inmobiliaria/tenant-b','','tenant-a','deployment-brand'),'tenant-b');
-  assert.equal(tenantPublicPath(' Tenant-A '),'/inmobiliaria/tenant-a');
+  assert.equal(tenantPublicPath(' Tenant-A '),'/tenant-a');
 });
 
 test('invalid tenant URLs fail closed and never show logged-in tenant instead',()=>{
@@ -75,15 +75,28 @@ test('principal homepage, including direct intake, stays on designated agency wi
 });
 
 test('legacy query aliases leave root, preserve intake parameters, and never redirect billing recovery',()=>{
- assert.equal(canonicalPublicAlias('/','?inmobiliaria=tenant-b&consignar=1'),'/inmobiliaria/tenant-b?consignar=1');
- assert.equal(canonicalPublicAlias('/','?inmobiliaria=jco-inmodigital-global'),'/inmobiliaria/jco-inmodigital-global');
+ assert.equal(canonicalPublicAlias('/','?inmobiliaria=tenant-b&consignar=1'),'/tenant-b?consignar=1');
+ assert.equal(canonicalPublicAlias('/','?inmobiliaria=jco-inmodigital-global'),'/jco-inmodigital-global');
  assert.equal(canonicalPublicAlias('/','?inmobiliaria=../app'),null);
  assert.equal(canonicalPublicAlias('/','?billing=return&inmobiliaria=tenant-b'),null);
  assert.equal(canonicalPublicAlias('/app','?inmobiliaria=tenant-b'),null);
- assert.equal(canonicalPublicAlias('/inmobiliaria/tenant-a','?inmobiliaria=tenant-b'),null);
+ assert.equal(canonicalPublicAlias('/inmobiliaria/tenant-a','?inmobiliaria=tenant-b'),'/tenant-a');
  assert.equal(canonicalPublicAlias('/','?consignar=1'),null);
  const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
  assert.match(app,/if \(legacyPublicAlias\) return <main role="status"/);
  assert.match(app,/window\.location\.replace\(legacyPublicAlias \+ window\.location\.hash\)/);
  assert.match(app,/\(user \|\| !tenantSlug\) && <AuthAccessButton showIdentity=\{false\}/);
+});
+
+test('clean public routes remain independent of private panel and reserved routes',()=>{
+ assert.equal(slug('/tenant-b','','tenant-a'),'tenant-b');
+ assert.equal(slug('/tenant-b/panel','','tenant-a'),'');
+ assert.equal(slug('/tenant-b','?inmobiliaria=tenant-a','tenant-a'),'tenant-b');
+ assert.equal(slug('/super-admin','','tenant-a'),'');
+ assert.equal(slug('/restablecer-contrasena','','tenant-a'),'');
+ assert.equal(tenantPublicPath('super-admin'),'/inmobiliaria/super-admin');
+ assert.equal(canonicalPublicAlias('/inmobiliaria/super-admin',''),null);
+ assert.equal(isPublicStorefrontPath('/tenant-b'),true);
+ assert.equal(isPublicStorefrontPath('/tenant-b/panel'),false);
+ assert.equal(canonicalPublicAlias('/inmobiliaria/tenant-b','?consignar=1'),'/tenant-b?consignar=1');
 });

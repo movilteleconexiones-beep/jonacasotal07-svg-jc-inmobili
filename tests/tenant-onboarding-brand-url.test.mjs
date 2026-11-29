@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalizeTenantSlug, isValidTenantSlug, tenantPrivatePath } from '../src/core/tenant-links.ts';
+import { normalizeTenantSlug, isValidTenantSlug, tenantPrivatePath, canonicalPrivateAlias, requestedPrivateTenantSlug, isPrivateWorkspacePath } from '../src/core/tenant-links.ts';
 import { tenantPublicPath } from '../src/core/public-tenant-route.ts';
 
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -10,13 +10,13 @@ test('new agency name creates its own readable slug and canonical links',()=>{
   const slug=normalizeTenantSlug(' Inmobiliaria Niño & Compañía S.A.S. ');
   assert.equal(slug,'inmobiliaria-nino-compania-s-a-s');
   assert.equal(isValidTenantSlug(slug),true);
-  assert.equal(tenantPublicPath(slug),'/inmobiliaria/'+slug);
-  assert.equal(tenantPrivatePath(slug),'/app?inmobiliaria='+slug);
+  assert.equal(tenantPublicPath(slug),'/'+slug);
+  assert.equal(tenantPrivatePath(slug),'/'+slug+'/panel');
   assert.equal(isValidTenantSlug('hola/../jco'),false);
-  assert.equal(tenantPrivatePath('hola/../jco'),'/app');
+  assert.equal(tenantPrivatePath('hola/../jco'),'/acceso');
   const legacySlug='comercializacion-administracion-integral-y-blindaje-inmobiliario';
   assert.equal(legacySlug.length,64);
-  assert.equal(tenantPrivatePath(legacySlug),'/app?inmobiliaria='+legacySlug);
+  assert.equal(tenantPrivatePath(legacySlug),'/'+legacySlug+'/panel');
   assert.equal(isValidTenantSlug('a'),false);
   assert.equal(normalizeTenantSlug('  '),'');
 });
@@ -73,4 +73,18 @@ test('SQL function security definer checks owner identity, scopes writes, audits
   assert.match(acl,/FROM anon/);
   assert.match(acl,/FROM service_role/);
   assert.match(acl,/TO authenticated/);
+});
+
+test('clean panels preserve legacy access and reject route collisions',()=>{
+ assert.equal(requestedPrivateTenantSlug('/tenant-a/panel','?inmobiliaria=tenant-b'),'tenant-a');
+ assert.equal(requestedPrivateTenantSlug('/app','?inmobiliaria=tenant-b'),'tenant-b');
+ assert.equal(requestedPrivateTenantSlug('/acceso','?inmobiliaria=tenant-b'),'tenant-b');
+ assert.equal(canonicalPrivateAlias('/app','?inmobiliaria=tenant-b'),'/tenant-b/panel');
+ assert.equal(canonicalPrivateAlias('/app',''),'/acceso');
+ assert.equal(canonicalPrivateAlias('/app','?inmobiliaria=../app'),null);
+ assert.equal(canonicalPrivateAlias('/app','?inmobiliaria=super-admin'),null);
+ assert.equal(canonicalPrivateAlias('/app','?billing=return'),null);
+ assert.equal(tenantPrivatePath('super-admin'),'/app?inmobiliaria=super-admin');
+ assert.equal(isPrivateWorkspacePath('/tenant-b/panel'),true);
+ assert.equal(isPrivateWorkspacePath('/tenant-b'),false);
 });

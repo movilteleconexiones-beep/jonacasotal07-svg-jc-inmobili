@@ -8,6 +8,10 @@ const state = (pathname, search='', authenticated=false, authorized=false) =>
 
 test('a signed-out user can always enter /app or its trailing-slash form', () => {
   assert.equal(state('/app'), 'sign-in');
+  assert.equal(state('/tenant-a/panel'), 'sign-in');
+  assert.equal(state('/tenant-a/panel','',true,false),'restore-membership');
+  assert.equal(state('/tenant-a/panel','',true,true),null);
+  assert.equal(state('/acceso'),'sign-in');
   assert.equal(state('/app/','?inmobiliaria=sistema-inmobiliario-jco'), 'sign-in');
   assert.equal(state('/app','?inmobiliaria=another-tenant',true,false), 'restore-membership');
 });

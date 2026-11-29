@@ -1,70 +1,45 @@
-/**
- * Public and private INMOJCO navigation are independent.
- * The public tenant slug is URL-derived before considering the signed-in user.
- * These helpers are presentation only; backend RLS/RPC remain authoritative.
- */
+/** Public storefront identity is derived from URL, never authenticated membership. */
+import { cleanTenantSlug, registeredTenantSlug } from './tenant-links';
 export const PRINCIPAL_PUBLIC_TENANT_SLUG = 'jco-inmodigital-global';
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-function validSlug(value: string | null | undefined): string {
-  const slug = (value || '').trim().toLowerCase();
-  return slug.length >= 2 && slug.length <= 80 && SLUG.test(slug) ? slug : '';
-}
-
-/** Root is public even with an active tenant session; the backoffice is /app. */
 export function isPublicStorefrontPath(pathname: string): boolean {
-  return pathname === '/' || pathname.startsWith('/inmobiliaria/');
+  return pathname==='/' || pathname.startsWith('/inmobiliaria/') ||
+    Boolean(cleanTenantSlug(/^\/([^/]+)\/?$/.exec(pathname)?.[1]));
 }
 
-/**
- * An explicit agency URL (path or query) identifies that agency regardless of session.
- * The unqualified root explicitly belongs to the owner's designated public agency.
- * Neither a selected membership nor a deployment default may replace its identity.
- * Invalid explicit slugs never fall back to another tenant.
- */
-export function resolvePublicTenantSlug({
-  pathname,
-  search,
-}: {
-  pathname: string;
-  search: string;
-  membershipSlug?: string | null;
-  configuredSlug?: string | null;
-}): string {
-  if (pathname.startsWith('/inmobiliaria/')) {
-    const match = /^\/inmobiliaria\/([^/]+)\/?$/.exec(pathname);
-    return match ? validSlug(match[1]) : '';
+export function resolvePublicTenantSlug({pathname,search}: {
+  pathname:string; search:string; membershipSlug?:string|null; configuredSlug?:string|null;
+}):string {
+  if(pathname.startsWith('/inmobiliaria/')){
+    return registeredTenantSlug(/^\/inmobiliaria\/([^/]+)\/?$/.exec(pathname)?.[1]);
   }
-
-  const params = new URLSearchParams(search);
-  if (params.has('inmobiliaria')) return validSlug(params.get('inmobiliaria'));
-
-  return pathname === '/' && params.get('billing') !== 'return' ? PRINCIPAL_PUBLIC_TENANT_SLUG : '';
+  if(pathname==='/'){
+    const params=new URLSearchParams(search);
+    if(params.get('billing')==='return')return '';
+    if(params.has('inmobiliaria'))return registeredTenantSlug(params.get('inmobiliaria'));
+    return PRINCIPAL_PUBLIC_TENANT_SLUG;
+  }
+  return cleanTenantSlug(/^\/([^/]+)\/?$/.exec(pathname)?.[1]);
 }
-
-/** The platform's commercial/legal information stays distinct from agency content. */
-export function isPrincipalHomepage(pathname: string, search: string): boolean {
-  const params = new URLSearchParams(search);
-  return pathname === '/' && !params.has('inmobiliaria') && params.get('billing') !== 'return';
+export function isPrincipalHomepage(pathname:string,search:string):boolean {
+  const params=new URLSearchParams(search);
+  return pathname==='/'&&!params.has('inmobiliaria')&&params.get('billing')!=='return';
 }
-
-/** Direct public link; safe for rendering in any authenticated panel. */
-export function tenantPublicPath(slug: string): string {
-  const normalized = validSlug(slug);
-  return normalized ? `/inmobiliaria/${normalized}` : '/';
+/** Registered reserved names retain legacy explicit paths to avoid route collisions. */
+export function tenantPublicPath(slug:string):string {
+  const registered=registeredTenantSlug(slug);
+  if(!registered)return '/';
+  return cleanTenantSlug(registered)?`/${registered}`:`/inmobiliaria/${registered}`;
 }
-
-/** Legacy public query links must navigate to the agency's explicit route.
- * Payment return is a separate authenticated recovery journey, never a public alias.
- */
-export function canonicalPublicAlias(pathname: string, search: string): string | null {
-  if (pathname !== '/') return null;
-  const params = new URLSearchParams(search);
-  if (params.get('billing') === 'return' || !params.has('inmobiliaria')) return null;
-  const slug = validSlug(params.get('inmobiliaria'));
-  if (!slug) return null;
+export function canonicalPublicAlias(pathname:string,search:string):string|null {
+  const params=new URLSearchParams(search);
+  if(params.get('billing')==='return')return null;
+  const slug=pathname==='/' ? registeredTenantSlug(params.get('inmobiliaria')) :
+    registeredTenantSlug(/^\/inmobiliaria\/([^/]+)\/?$/.exec(pathname)?.[1]);
+  if(!slug)return null;
+  const destination=tenantPublicPath(slug);
+  if(destination===pathname)return null;
   params.delete('inmobiliaria');
-  const query = params.toString();
-  return tenantPublicPath(slug) + (query ? '?' + query : '');
+  const query=params.toString();
+  return destination+(query?'?'+query:'');
 }

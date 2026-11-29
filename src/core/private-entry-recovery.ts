@@ -1,3 +1,4 @@
+import { isPrivateWorkspacePath } from './tenant-links';
 /**
  * Do not make sign-in depend on an unrelated public-tenant catalog RPC.
  * This controls presentation only; Supabase Auth, membership and RLS still
@@ -16,7 +17,7 @@ export function privateEntryRecovery({
   authenticated: boolean;
   authorized: boolean;
 }): PrivateEntryRecovery {
-  const privatePath = pathname === '/app' || pathname === '/app/';
+  const privatePath = isPrivateWorkspacePath(pathname);
   const billingReturn = pathname === '/' &&
     new URLSearchParams(search).get('billing') === 'return';
 
