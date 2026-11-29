@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  isPublicStorefrontPath, resolvePublicTenantSlug, tenantPublicPath,
+  isPublicStorefrontPath, isPrincipalHomepage, resolvePublicTenantSlug, tenantPublicPath, PRINCIPAL_PUBLIC_TENANT_SLUG,
 } from '../src/core/public-tenant-route.ts';
 import { shouldOpenAgencyWorkspace } from '../src/core/agency-workspace-entry.ts';
 
@@ -24,9 +24,9 @@ test('public links are tied to the URL, never the signed-in agency',()=>{
   assert.equal(slug('/inmobiliaria/tenant-b/','', 'tenant-a'),'tenant-b');
   assert.equal(slug('/?not-a-route','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
-  assert.equal(slug('/','','tenant-a'),'');
-  assert.equal(slug('/','','tenant-a','deployment-brand'),'');
-  assert.equal(slug('/','','','deployment-brand'),'');
+  assert.equal(slug('/','','tenant-a'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(slug('/','','tenant-a','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(slug('/','','','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a','deployment-brand'),'tenant-b');
   assert.equal(slug('/inmobiliaria/tenant-b','','tenant-a','deployment-brand'),'tenant-b');
   assert.equal(tenantPublicPath(' Tenant-A '),'/inmobiliaria/tenant-a');
@@ -59,4 +59,15 @@ test('public branded storefront is not replaced with operating dashboard',()=>{
   assert.match(app,/id="catalogo"/);
   assert.match(app,/id="servicios"/);
   assert.match(app,/id="contacto"/);
+});
+
+test('principal homepage, including direct intake, stays on designated agency with no login or redirects',()=>{
+ assert.equal(PRINCIPAL_PUBLIC_TENANT_SLUG,'jco-inmodigital-global');
+ assert.equal(slug('/','?consignar=1','sistema-inmobiliario-jco'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+ assert.equal(slug('/','?billing=return','tenant-a'),'');
+ assert.equal(slug('/app','','tenant-a'),'');
+ assert.equal(isPrincipalHomepage('/','?consignar=1'),true);
+ assert.equal(isPrincipalHomepage('/','?inmobiliaria=tenant-b'),false);
+ assert.equal(isPrincipalHomepage('/inmobiliaria/tenant-b',''),false);
+ assert.equal(isPrincipalHomepage('/','?billing=return'),false);
 });

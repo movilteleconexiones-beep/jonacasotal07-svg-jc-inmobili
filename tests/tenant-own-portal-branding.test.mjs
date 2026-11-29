@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolvePublicTenantSlug, tenantPublicPath } from '../src/core/public-tenant-route.ts';
+import { resolvePublicTenantSlug, tenantPublicPath, PRINCIPAL_PUBLIC_TENANT_SLUG } from '../src/core/public-tenant-route.ts';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('central root never inherits an authenticated agency or deployment default', () => {
+test('principal root never inherits an authenticated agency or deployment default', () => {
   const data = { pathname: '/', search: '', configuredSlug: 'main-owner-agency' };
-  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:'agency-jco'}), '');
-  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:'agency-b'}), '');
-  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:null}), '');
+  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:'agency-jco'}), PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:'agency-b'}), PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(resolvePublicTenantSlug({...data,membershipSlug:null}), PRINCIPAL_PUBLIC_TENANT_SLUG);
 });
 
 test('explicit cross-agency public link always remains that agency, never swaps to signed-in member', () => {

@@ -29,7 +29,9 @@ test('public root uses commercial name without changing individual agency brandi
   const app = src('src/App.tsx');
   assert.match(app, /const PUBLIC_COMMERCIAL_NAME = 'Sistema Inmobiliario JCO';/);
   assert.match(app, /tenantSlug \? 'Portal inmobiliario' : PUBLIC_COMMERCIAL_NAME/);
-  assert.match(app, /document\.title = tenantSlug && publicCatalog\.brand/);
+  assert.match(app, /document\.title = principalHomepage && publicCatalog\.brand/);
+  assert.match(app, /\$\{PUBLIC_COMMERCIAL_NAME\} \| \$\{publicCompanyName\}/);
+  assert.match(app, /: tenantSlug && publicCatalog\.brand/);
   assert.match(app, /companyName: publicCatalog\.brand\?\.companyName \|\| fallbackCompanyName/);
 });
 
