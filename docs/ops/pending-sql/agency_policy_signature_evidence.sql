@@ -6,7 +6,7 @@ CREATE TABLE private.agency_policy_reviewed_documents (
  organization_id uuid NOT NULL REFERENCES public.organizations(id),
  template_version text NOT NULL CHECK (length(template_version) BETWEEN 1 AND 80),
  document_text text NOT NULL CHECK (octet_length(document_text) BETWEEN 1000 AND 100000),
- document_sha256 text GENERATED ALWAYS AS (pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(document_text,'UTF8')),'hex')) STORED,
+ document_sha256 text NOT NULL CHECK(document_sha256=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(document_text,'UTF8')),'hex')),
  reviewed_at timestamptz NOT NULL DEFAULT now(),
  review_reference text NOT NULL CHECK (length(btrim(review_reference)) BETWEEN 5 AND 200),
  revoked_at timestamptz,
@@ -45,14 +45,24 @@ ALTER TABLE private.agency_policy_representatives ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.agency_policy_signature_evidence ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.agency_policy_reviewed_documents,private.agency_policy_representatives,private.agency_policy_signature_evidence FROM PUBLIC,anon,authenticated,service_role;
 
+-- convert_to is STABLE, not IMMUTABLE; derive hash server-side on INSERT.
+CREATE FUNCTION private.agency_policy_compute_hash() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $fn$
+BEGIN
+ NEW.document_sha256:=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(NEW.document_text,'UTF8')),'hex');
+ RETURN NEW;
+END $fn$;
+CREATE TRIGGER agency_policy_compute_hash BEFORE INSERT ON private.agency_policy_reviewed_documents FOR EACH ROW EXECUTE FUNCTION private.agency_policy_compute_hash();
+REVOKE ALL ON FUNCTION private.agency_policy_compute_hash() FROM PUBLIC,anon,authenticated,service_role;
+
 -- Write-once document/representative metadata; only a one-way revocation is allowed.
 CREATE FUNCTION private.agency_policy_immutable_review() RETURNS trigger
 LANGUAGE plpgsql SET search_path='' AS $fn$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'immutable policy review' USING ERRCODE='42501'; END IF;
  IF OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL OR
- (pg_catalog.to_jsonb(NEW)-'revoked_at'-'document_sha256') IS DISTINCT FROM
- (pg_catalog.to_jsonb(OLD)-'revoked_at'-'document_sha256') THEN
+ (pg_catalog.to_jsonb(NEW)-'revoked_at') IS DISTINCT FROM
+ (pg_catalog.to_jsonb(OLD)-'revoked_at') THEN
    RAISE EXCEPTION 'immutable policy review' USING ERRCODE='42501';
  END IF;
  RETURN NEW;
