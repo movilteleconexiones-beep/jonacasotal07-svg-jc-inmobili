@@ -18,7 +18,8 @@ test('G24 - root portal identifies true SaaS seller and gives working contact ch
 });
 
 test('G24 - seller identity does not claim ownership of other agencies', () => {
-  assert.match(app, /!tenantSlug && <SoftwareSellerIdentity \/>/);
+  assert.match(app, /const showPlatformInformation = !tenantSlug \|\| principalHomepage/);
+  assert.match(app, /showPlatformInformation && <div[\s\S]*?<SoftwareSellerIdentity \/>/);
   assert.match(app, /tenantSlug \? publicCompanyName : softwareBrand/);
   assert.match(app, /Las publicaciones, servicios y datos comerciales son responsabilidad de/);
   assert.doesNotMatch(identity, /service_role|password|secret|WOMPI|authorization.*token/i);

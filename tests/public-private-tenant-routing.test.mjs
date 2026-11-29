@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  isPublicStorefrontPath, resolvePublicTenantSlug, tenantPublicPath,
+  isPublicStorefrontPath, isPrincipalHomepage, canonicalPublicAlias, resolvePublicTenantSlug, tenantPublicPath, PRINCIPAL_PUBLIC_TENANT_SLUG,
 } from '../src/core/public-tenant-route.ts';
 import { shouldOpenAgencyWorkspace } from '../src/core/agency-workspace-entry.ts';
 
@@ -24,9 +24,9 @@ test('public links are tied to the URL, never the signed-in agency',()=>{
   assert.equal(slug('/inmobiliaria/tenant-b/','', 'tenant-a'),'tenant-b');
   assert.equal(slug('/?not-a-route','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a'),'tenant-b');
-  assert.equal(slug('/','','tenant-a'),'');
-  assert.equal(slug('/','','tenant-a','deployment-brand'),'');
-  assert.equal(slug('/','','','deployment-brand'),'');
+  assert.equal(slug('/','','tenant-a'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(slug('/','','tenant-a','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+  assert.equal(slug('/','','','deployment-brand'),PRINCIPAL_PUBLIC_TENANT_SLUG);
   assert.equal(slug('/','?inmobiliaria=tenant-b','tenant-a','deployment-brand'),'tenant-b');
   assert.equal(slug('/inmobiliaria/tenant-b','','tenant-a','deployment-brand'),'tenant-b');
   assert.equal(tenantPublicPath(' Tenant-A '),'/inmobiliaria/tenant-a');
@@ -50,7 +50,9 @@ test('public branded storefront is not replaced with operating dashboard',()=>{
   assert.match(readFileSync(new URL('../src/core/use-public-tenant-catalog.ts',import.meta.url),'utf8'),/if \(!requestedSlug\) return EMPTY;/);
   assert.match(app,/const explicitlyPublic = isPublicStorefrontPath\(/);
   assert.match(app,/!explicitlyPublic &&/);
-  assert.match(app,/window\.location\.assign\(tenantPrivatePath\(activeMembership\?\.organization\.slug \|\| ''\)\)/);
+  assert.match(app,/href=\{tenantPrivatePath\(tenantSlug\)\}/);
+  assert.match(app,/tenantSlug && \(!user \|\| publicPortalMembership\)/);
+  assert.match(app,/memberships\.find\(m => m\.organization\.slug === tenantSlug\)/);
   assert.match(app,/publicCatalog\.brand\?\.companyName/);
   assert.doesNotMatch(app,/const tenantSlug = activeMembership\?\.organization\.slug\s*\|\|/);
   assert.doesNotMatch(app,/\.\.\.memberBranding/);
@@ -59,4 +61,29 @@ test('public branded storefront is not replaced with operating dashboard',()=>{
   assert.match(app,/id="catalogo"/);
   assert.match(app,/id="servicios"/);
   assert.match(app,/id="contacto"/);
+});
+
+test('principal homepage, including direct intake, stays on designated agency with no login or redirects',()=>{
+ assert.equal(PRINCIPAL_PUBLIC_TENANT_SLUG,'jco-inmodigital-global');
+ assert.equal(slug('/','?consignar=1','sistema-inmobiliario-jco'),PRINCIPAL_PUBLIC_TENANT_SLUG);
+ assert.equal(slug('/','?billing=return','tenant-a'),'');
+ assert.equal(slug('/app','','tenant-a'),'');
+ assert.equal(isPrincipalHomepage('/','?consignar=1'),true);
+ assert.equal(isPrincipalHomepage('/','?inmobiliaria=tenant-b'),false);
+ assert.equal(isPrincipalHomepage('/inmobiliaria/tenant-b',''),false);
+ assert.equal(isPrincipalHomepage('/','?billing=return'),false);
+});
+
+test('legacy query aliases leave root, preserve intake parameters, and never redirect billing recovery',()=>{
+ assert.equal(canonicalPublicAlias('/','?inmobiliaria=tenant-b&consignar=1'),'/inmobiliaria/tenant-b?consignar=1');
+ assert.equal(canonicalPublicAlias('/','?inmobiliaria=jco-inmodigital-global'),'/inmobiliaria/jco-inmodigital-global');
+ assert.equal(canonicalPublicAlias('/','?inmobiliaria=../app'),null);
+ assert.equal(canonicalPublicAlias('/','?billing=return&inmobiliaria=tenant-b'),null);
+ assert.equal(canonicalPublicAlias('/app','?inmobiliaria=tenant-b'),null);
+ assert.equal(canonicalPublicAlias('/inmobiliaria/tenant-a','?inmobiliaria=tenant-b'),null);
+ assert.equal(canonicalPublicAlias('/','?consignar=1'),null);
+ const app=readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
+ assert.match(app,/if \(legacyPublicAlias\) return <main role="status"/);
+ assert.match(app,/window\.location\.replace\(legacyPublicAlias \+ window\.location\.hash\)/);
+ assert.match(app,/\(user \|\| !tenantSlug\) && <AuthAccessButton showIdentity=\{false\}/);
 });
