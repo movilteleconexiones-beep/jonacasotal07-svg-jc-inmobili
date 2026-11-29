@@ -241,3 +241,8 @@ fi
 account_count="$("${psql_cmd[@]}" -qAt -d "$db" -c 'SELECT count(*) FROM auth.users')"
 [[ "$account_count" == "0" ]]
 echo 'PASS: all 108 staging-only candidate SQL files replayed on disposable PG17 (99 canonical + 3 prerequisites + 6 forward SQL); catalog 14/14 consignment + 9/9 portal + 105 ledger; hosted Supabase bootstrap still NOT certified'
+
+# Optional current-ledger extension, strictly within this disposable DB, before cleanup.
+if [[ "${JCO_G203_CURRENT_LEDGER_REPLAY:-}" == 'true' ]]; then
+  bash security/tests/g203_current_ledger_replay.sh "$db"
+fi
