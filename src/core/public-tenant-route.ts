@@ -3,6 +3,8 @@
  * The public tenant slug is URL-derived before considering the signed-in user.
  * These helpers are presentation only; backend RLS/RPC remain authoritative.
  */
+export const PRINCIPAL_PUBLIC_TENANT_SLUG = 'jco-inmodigital-global';
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function validSlug(value: string | null | undefined): string {
@@ -17,8 +19,8 @@ export function isPublicStorefrontPath(pathname: string): boolean {
 
 /**
  * An explicit agency URL (path or query) identifies that agency regardless of session.
- * The unqualified root is always the central commercial platform; neither a
- * selected membership nor a deployment default may replace its identity.
+ * The unqualified root explicitly belongs to the owner's designated public agency.
+ * Neither a selected membership nor a deployment default may replace its identity.
  * Invalid explicit slugs never fall back to another tenant.
  */
 export function resolvePublicTenantSlug({
@@ -38,7 +40,13 @@ export function resolvePublicTenantSlug({
   const params = new URLSearchParams(search);
   if (params.has('inmobiliaria')) return validSlug(params.get('inmobiliaria'));
 
-  return '';
+  return pathname === '/' && params.get('billing') !== 'return' ? PRINCIPAL_PUBLIC_TENANT_SLUG : '';
+}
+
+/** The platform's commercial/legal information stays distinct from agency content. */
+export function isPrincipalHomepage(pathname: string, search: string): boolean {
+  const params = new URLSearchParams(search);
+  return pathname === '/' && !params.has('inmobiliaria') && params.get('billing') !== 'return';
 }
 
 /** Direct public link; safe for rendering in any authenticated panel. */

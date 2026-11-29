@@ -32,8 +32,8 @@ test('tenant page uses its own copy, services and contact and hides central clai
   assert.match(app, /tenantSlug \? agencyCopy\.title/);
   assert.match(app, /tenantSlug \? agencyCopy\.description/);
   assert.match(app, /tenantSlug \? \([\s\S]*?publicAgencyServices\.map/);
-  assert.match(app, /!tenantSlug && <section id="inmobilearning"/);
-  assert.match(app, /!tenantSlug && <a[\s\S]*?href="#inmobilearning"/);
+  assert.match(app, /showPlatformInformation && <section id="inmobilearning"/);
+  assert.match(app, /showPlatformInformation && <a[\s\S]*?href="#inmobilearning"/);
   assert.match(app, /tenantSlug \? publicCompanyName : softwareBrand/);
   assert.match(app, /tenantSlug \? \(page\.footerDescription \|\| [`']Sitio público/);
   assert.match(app, /contactService/);

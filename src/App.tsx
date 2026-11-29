@@ -27,7 +27,7 @@ import { usePublicTenantCatalog } from './core/use-public-tenant-catalog';
 import { safeBrandUrl, safeTenantColor, TENANT_DEFAULT_PRIMARY } from './core/tenant-palette';
 import { shouldOpenAgencyWorkspace } from './core/agency-workspace-entry';
 import { privateEntryRecovery } from './core/private-entry-recovery';
-import { isPublicStorefrontPath, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
+import { isPublicStorefrontPath, isPrincipalHomepage, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
 import { tenantPrivatePath } from './core/tenant-links';
 import { getCountryOption } from './core/countries';
 import { agencyHeroCopy, AGENCY_SERVICE_PROMPT } from './core/public-agency-content';
@@ -86,6 +86,8 @@ export default function App() {
     pathname: window.location.pathname,
     search: window.location.search,
   });
+  const principalHomepage = isPrincipalHomepage(window.location.pathname, window.location.search);
+  const showPlatformInformation = !tenantSlug || principalHomepage;
   const publicCatalog = usePublicTenantCatalog(tenantSlug);
   const viewingAnotherAgency = Boolean(activeMembership?.organization.slug && tenantSlug && tenantSlug !== activeMembership.organization.slug);
   // Public branding must NEVER be inherited from a different signed-in tenant.
@@ -131,18 +133,20 @@ export default function App() {
       ? branding.email.trim() : null;
   const agencyHeroUrl = safeBrandUrl(publicCatalog.brand?.publicHeroUrl);
   React.useEffect(() => {
-    document.title = tenantSlug && publicCatalog.brand
+    document.title = principalHomepage && publicCatalog.brand
+      ? `${PUBLIC_COMMERCIAL_NAME} | ${publicCompanyName}`
+      : tenantSlug && publicCatalog.brand
       ? publicCompanyName
       : tenantSlug ? 'Portal inmobiliario' : `${PUBLIC_COMMERCIAL_NAME} | Software inmobiliario`;
     // Index only the official WWW homepage and explicit tenant URLs.
-    // The central root is independent of active membership and deployment defaults.
+    // The principal root is independent of active membership and deployment defaults.
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonical) {
       const path = window.location.pathname.startsWith('/inmobiliaria/')
         ? tenantPublicPath(tenantSlug) : '/';
       canonical.href = `https://www.inmojco.com${path}`;
     }
-  }, [tenantSlug, publicCatalog.brand, publicCompanyName]);
+  }, [tenantSlug, publicCatalog.brand, publicCompanyName, principalHomepage]);
   const [isPrivateDashboardOpen] = useState(
     () => new URLSearchParams(window.location.search).get('billing') === 'return',
   );
@@ -439,7 +443,8 @@ export default function App() {
     </main>;
   }
 
-  if (window.location.pathname.startsWith('/inmobiliaria/') && !tenantSlug) {
+  if ((window.location.pathname.startsWith('/inmobiliaria/') ||
+       new URLSearchParams(window.location.search).has('inmobiliaria')) && !tenantSlug) {
     return <main role="alert" className="grid min-h-screen place-items-center bg-stone-100 p-6 text-slate-800">
       La dirección pública de esta inmobiliaria no es válida.
     </main>;
@@ -502,7 +507,7 @@ export default function App() {
             >
               Calculadora
             </a>}
-            {!tenantSlug && <a
+            {showPlatformInformation && <a
               href="#inmobilearning"
               className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
             >
@@ -560,7 +565,7 @@ export default function App() {
           {(!tenantSlug || page.showServices) && <a href="#servicios" className="whitespace-nowrap">Servicios</a>}
           {(!tenantSlug || page.showCalculator) && <a href="#calculadora" className="whitespace-nowrap">Calculadora</a>}
           {(!tenantSlug || page.showContact) && <a href="#contacto" className="whitespace-nowrap">Contacto</a>}
-          {!tenantSlug && <a href="#inmobilearning" className="whitespace-nowrap">Academia</a>}
+          {showPlatformInformation && <a href="#inmobilearning" className="whitespace-nowrap">Academia</a>}
         </nav>
       </header>
 
@@ -1128,7 +1133,7 @@ export default function App() {
         {(!tenantSlug || page.showCalculator) && <PatrimonialSimulator branding={branding} allowInquiry={!tenantSlug || page.showContact} onRequestDiagnostic={handleRequestDiagnosticFromSimulator} />}
 
         {/* SECTION 4: JCO INMOBILEARNING (EXCLUSIVE REAL ESTATE ACADEMY) */}
-        {!tenantSlug && <section id="inmobilearning" className="py-20 border-t border-stone-200/90 bg-[var(--tenant-primary)] text-white">
+        {showPlatformInformation && <section id="inmobilearning" className="py-20 border-t border-stone-200/90 bg-[var(--tenant-primary)] text-white">
           <div className="max-w-[1200px] mx-auto px-6">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
               <div className="max-w-2xl">
@@ -1565,7 +1570,10 @@ export default function App() {
             <p>
               {tenantSlug ? (page.footerDescription || `Sitio público de ${publicCompanyName}`) : 'Proveedor de licencias SaaS · Información del vendedor y atención al consumidor'}
             </p>
-            {!tenantSlug && <SoftwareSellerIdentity />}
+            {showPlatformInformation && <div className="mt-4 border-t border-stone-200 pt-3">
+              <p className="font-semibold">Sistema Inmobiliario JCO · Proveedor de licencias SaaS</p>
+              <SoftwareSellerIdentity />
+            </div>}
           </div>
 
           <div className="max-w-3xl text-xs leading-relaxed text-slate-500">
@@ -1587,7 +1595,7 @@ export default function App() {
             {(!tenantSlug || page.showContact) && <a href="#contacto" className="hover:text-slate-900">
               Contacto
             </a>}
-            {!tenantSlug && <a href="#inmobilearning" className="hover:text-slate-900">
+            {showPlatformInformation && <a href="#inmobilearning" className="hover:text-slate-900">
               Academia Inmobiliaria
             </a>}
             <a href="https://www.sic.gov.co/" target="_blank" rel="noopener noreferrer"
