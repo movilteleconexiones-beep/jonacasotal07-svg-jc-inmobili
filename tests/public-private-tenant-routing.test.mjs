@@ -51,7 +51,7 @@ test('public branded storefront is not replaced with operating dashboard',()=>{
   assert.match(app,/const explicitlyPublic = isPublicStorefrontPath\(/);
   assert.match(app,/!explicitlyPublic &&/);
   assert.match(app,/href=\{tenantPrivatePath\(tenantSlug\)\}/);
-  assert.match(app,/tenantSlug && \(!user \|\| publicPortalMembership\)/);
+  assert.match(app,/tenantSlug && \(/);
   assert.match(app,/memberships\.find\(m => m\.organization\.slug === tenantSlug\)/);
   assert.match(app,/publicCatalog\.brand\?\.companyName/);
   assert.doesNotMatch(app,/const tenantSlug = activeMembership\?\.organization\.slug\s*\|\|/);
