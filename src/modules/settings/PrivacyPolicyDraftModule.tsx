@@ -8,9 +8,10 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
   const {branding,loading}=useTenantBranding();
   const [fields,setFields]=useState<Partial<PrivacyDraftInput>>({});
   const input:PrivacyDraftInput={...prefillPrivacyDraft(activeMembership?.organization||{},branding),...fields};
-  const [confirmed,setConfirmed]=useState(false);
+  const [confirmedDraft,setConfirmedDraft]=useState('');
   const errors=privacyDraftErrors(input);
   const draft=useMemo(()=>errors.length?'':renderPrivacyDraft(input),[JSON.stringify(input)]);
+  const confirmed=Boolean(draft && confirmedDraft===draft);
   if (!activeMembership || !can('settings.edit')) return null;
   const rows:Array<[keyof PrivacyDraftInput,string]>=[
     ['responsible','Responsable legal (nombre o razón social)'],['taxId','Identificación tributaria'],
@@ -32,13 +33,14 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
     <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Borrador para revisión. Firma electrónica verificable y publicación todavía no habilitadas. No sustituye ni revoca tu política vigente.</p>
     <div className="text-sm font-semibold">{input.agency} · {input.country}</div>
     {loading ? <p>Consultando identidad de la inmobiliaria…</p> : <div className="grid gap-3 md:grid-cols-2">
-      {rows.map(([key,label])=><label key={key} className="block text-sm font-medium">
+      {rows.map(([key,label])=><div key={key}><label className="block text-sm font-medium">
         {label}
-        <textarea rows={key==='services'||key==='retention'?3:1} maxLength={key==='services'||key==='retention'?1000:220} value={input[key]} onChange={e=>{setConfirmed(false);setFields(current=>({...current,[key]:e.target.value}));}} className="mt-1 block w-full rounded-lg border p-2"/>
-        {key==='services' && !input.services && <button type="button" className="mt-1 text-xs underline" onClick={()=>{setConfirmed(false);setFields(current=>({...current,services:PRIVACY_SERVICES_SUGGESTION}));}}>Usar texto sugerido y editar según mis servicios reales</button>}
-      </label>)}
+        <textarea rows={key==='services'||key==='retention'?3:1} maxLength={key==='services'||key==='retention'?1000:220} value={input[key]} onChange={e=>{setConfirmedDraft('');setFields(current=>({...current,[key]:e.target.value}));}} className="mt-1 block w-full rounded-lg border p-2"/>
+      </label>
+        {key==='services' && !input.services && <button type="button" className="mt-1 text-xs underline" onClick={()=>{setConfirmedDraft('');setFields(current=>({...current,services:PRIVACY_SERVICES_SUGGESTION}));}}>Usar texto sugerido y editar según mis servicios reales</button>}
+      </div>)}
     </div>}
     {!loading && errors.length>0 && <p className="text-xs text-slate-600">Completa todos los campos. {input.country!=='CO'?'Este país requiere una plantilla normativa específica.':''}</p>}
-    {draft && !loading && <><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>Confirmo que los datos y las finalidades reflejan mi inmobiliaria. Esta revisión no constituye firma ni aprobación legal.</label><pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border bg-stone-50 p-4 text-sm">{draft}</pre><button type="button" onClick={download} disabled={!confirmed} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Descargar borrador</button></>}
+    {draft && !loading && <><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmedDraft(e.target.checked?draft:'')}/>Confirmo que los datos y las finalidades reflejan mi inmobiliaria. Esta revisión no constituye firma ni aprobación legal.</label><pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border bg-stone-50 p-4 text-sm">{draft}</pre><button type="button" onClick={download} disabled={!confirmed} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Descargar borrador</button></>}
   </section>;
 }
