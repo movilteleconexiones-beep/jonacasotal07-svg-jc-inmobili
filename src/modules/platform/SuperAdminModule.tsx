@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { monthLabel, organizationStatusLabel, parsePlatformOverview, type OrganizationSummary, type PlatformOverview } from '../../core/platform-overview';
 import { BillingAdminControls } from './BillingAdminControls';
 import { PlatformMembers } from './PlatformMembers';
+import { AgencyPolicyReview } from './AgencyPolicyReview';
 
 export function SuperAdminModule() {
   const { user, activeMembership, loading: authLoading, isPlatformAdmin, refreshMemberships } = useAuth();
@@ -110,6 +111,7 @@ export function SuperAdminModule() {
     </section><p className="mt-2 text-xs text-slate-500">{totals ? `${totals.tests} cuentas de prueba incluidas en el total. ` : ''}El estado de acceso contempla la vigencia, las suspensiones y la activación pendiente.</p>
     <BillingAdminControls tenant={selectedOrganization} onDone={() => { void refresh(); void refreshMemberships(); }} />
     {selectedOrganization && <PlatformMembers organization={selectedOrganization} onChanged={() => void refresh()} />}
+    {selectedOrganization && <AgencyPolicyReview key={selectedOrganization.organization_id} organizationId={selectedOrganization.organization_id} />}
     <section id="todas-inmobiliarias" className="mt-6"><h2 className="text-xl font-bold">Inmobiliarias registradas</h2>
       <p className="mt-2 text-sm text-slate-600">Para cuentas que dejaron de pagar, utiliza <strong>Suspender acceso</strong>: conserva el historial, los contratos y los datos de la inmobiliaria. La eliminación definitiva requiere respaldo, revisión legal y un proceso independiente; no se realiza desde este panel.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Filtros de inmobiliarias">

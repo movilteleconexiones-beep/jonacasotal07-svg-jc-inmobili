@@ -48,3 +48,15 @@ test('external signed PDF is quarantined and never automatically approved',()=>{
  assert.match(ui,/Enviar PDF firmado a revisión/);
  assert.match(ui,/upsert:false/);
 });
+
+test('review requires independent platform admin, recent MFA, exact request and real documented verification without signing',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_review.sql');
+ assert.match(sql,/public\.is_platform_admin\(\)/);
+ assert.match(sql,/q.actor_user_id=actor/);
+ assert.match(sql,/auth\.mfa_amr_claims/);
+ assert.match(sql,/q.draft_sha256 IS DISTINCT FROM expected_draft_sha/);
+ assert.match(sql,/r.key='ORGANIZATION_OWNER'/);
+ assert.match(sql,/FICTICIO/);
+ assert.doesNotMatch(sql,/INSERT INTO private\.agency_policy_signature_evidence|INSERT INTO private\.consignment_policy_approvals|UPDATE private\.property_intake_sites/);
+ assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/Aprobar revisión para firma del titular/);
+});
