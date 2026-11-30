@@ -9,6 +9,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
  const [list,setList]=useState<Reviewed[]>([]),[doc,setDoc]=useState<Document|null>(null),[accepted,setAccepted]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[code,setCode]=useState(''),[factor,setFactor]=useState(''),[factors,setFactors]=useState<{id:string;friendly_name?:string}[]>([]);
  const [url,setUrl]=useState('');
+ const [intakeNotice,setIntakeNotice]=useState('');
  useEffect(()=>{
   if(!owner)return;
   let live=true;
@@ -43,6 +44,15 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    setUrl(data);setAccepted(false);setMessage('Documento firmado y publicado.');
   }catch(e){setMessage(e instanceof Error?e.message:'No se completó la operación.');}finally{setBusy(false);}
  }
+ async function setIntake(enabled:boolean){
+  if(busy||!owner)return;
+  setBusy(true);setIntakeNotice('');
+  try{
+   const {data,error}=await supabase.rpc('set_agency_public_intake',{target_org:organizationId,desired_enabled:enabled});
+   if(error||data!==enabled)throw Error(enabled?'Publica primero tu política aprobada y verifica que el portal esté activo.':'No se pudo deshabilitar la recepción.');
+   setIntakeNotice(enabled?'Recepción de consignaciones habilitada.':'Recepción de consignaciones deshabilitada.');
+  }catch(e){setIntakeNotice(e instanceof Error?e.message:'No se pudo actualizar la recepción.');}finally{setBusy(false);}
+ }
  return <section className="space-y-3 rounded-xl border p-4">
   <h3 className="font-semibold">Revisión y firma electrónica</h3>
   <p className="text-sm">Envía los datos reales del responsable para revisión. Solo un representante verificado puede aceptar el documento final exacto. No se modifica tu política vigente hasta publicar correctamente.</p>
@@ -59,5 +69,6 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   </div>}
   {message&&<p role="status" className="text-sm">{message}</p>}
   {url&&<a href={url} target="_blank" rel="noopener noreferrer" className="underline">Consultar política publicada</a>}
+  <div className="space-y-2 border-t pt-3"><h4 className="font-semibold">Recepción pública de consignaciones</h4><p className="text-sm">Habilita la recepción solo después de firmar y publicar tu política. Puedes deshabilitarla cuando lo necesites.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!(url||list.some(item=>item.published_url))} onClick={()=>void setIntake(true)} className="rounded-lg border px-3 py-2 disabled:opacity-50">Habilitar consignaciones</button><button type="button" disabled={busy} onClick={()=>void setIntake(false)} className="rounded-lg border px-3 py-2">Deshabilitar consignaciones</button></div>{intakeNotice&&<p role="status" className="text-sm">{intakeNotice}</p>}</div>
  </section>;
 }

@@ -24,3 +24,14 @@ test('public document serves exact bytes, uses anon only and fails closed',()=>{
  assert.match(ui,/expected_sha:doc.document_sha256/);
  assert.match(ui,/useState\(false\)/);
 });
+
+test('intake activation is explicit and requires exact current signed policy',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_intake_activation.sql');
+ assert.match(sql,/private\.agency_policy_is_owner\(target_org\)/);
+ assert.match(sql,/a\.approved_document_sha256=d\.document_sha256/);
+ assert.match(sql,/d\.revoked_at IS NULL/);
+ assert.match(sql,/JOIN private\.agency_policy_signature_evidence/);
+ assert.match(sql,/public\.get_public_property_intake_site\(org_slug\) IS NULL/);
+ assert.match(sql,/FROM PUBLIC,anon,authenticated,service_role/);
+ assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/Habilitar consignaciones/);
+});
