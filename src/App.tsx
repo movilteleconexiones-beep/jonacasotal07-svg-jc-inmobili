@@ -524,7 +524,7 @@ export default function App() {
             >
               Consignar Propiedad
             </button>
-            {tenantSlug && (
+            {tenantSlug && (!user || publicPortalMembership) && (
               <a href={tenantPrivatePath(tenantSlug)}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
                 aria-label={user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Abrir mi portal privado' : 'Abrir panel de esta inmobiliaria') : 'Acceso a esta inmobiliaria'}>
@@ -532,6 +532,7 @@ export default function App() {
               </a>
             )}
 
+            {tenantSlug && user && !publicPortalMembership && <button type="button" disabled title="No tienes acceso a esta inmobiliaria" aria-label="Panel privado no autorizado" className="px-4 py-2 text-xs font-semibold text-slate-600 border border-stone-300 rounded-lg whitespace-nowrap">Panel</button>}
             {showCentralAdministration && (
               <a href="/super-admin" className="rounded-lg border border-slate-900 px-3 py-2 text-xs font-semibold text-slate-900 whitespace-nowrap">Administración central</a>
             )}
