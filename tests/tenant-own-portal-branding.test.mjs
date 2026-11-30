@@ -28,7 +28,11 @@ test('public navigation does not publish signed-in account identity on a differe
   assert.match(app, /viewingAnotherAgency/);
   assert.match(app, /href=\{tenantPublicPath\(activeMembership\?\.organization\.slug \|\| ''\)\}/);
   assert.match(app, /<AuthAccessButton showIdentity=\{false\} \/>/);
-  assert.match(app, /tenantSlug && !agencyHeroUrl/);
+  assert.match(app, /const publicTheme = Boolean\(tenantSlug && publicCatalog\.brand\)/);
+  assert.match(app, /primaryColor: publicCatalog\.brand\?\.primaryColor/);
+  assert.match(app, /secondaryColor: publicCatalog\.brand\?\.secondaryColor/);
+  assert.match(app, /style=\{publicTheme \? \{ backgroundColor: tenantPrimary \} : undefined\}/);
+  assert.match(app, /src=\{agencyHeroUrl \|\| HERO_IMAGE\}/);
   assert.match(auth, /showIdentity && isPlatformAdmin/);
   assert.match(auth, /showIdentity && <div/);
 });

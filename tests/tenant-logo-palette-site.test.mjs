@@ -106,3 +106,29 @@ test('clicking logo preview opens the enabled native file selector',()=>{
   assert.match(settings,/document\.getElementById\('brand-logo-file'\)\?\.click\(\)/);
   assert.match(settings,/id="brand-hero-file"/);
 });
+
+test('adapt action writes just selected logo and palette, verifies persistence and notifies near the button',()=>{
+ const action=settings.slice(settings.indexOf('  async function adaptLogoColors()'),settings.indexOf('  async function savePublicSlug()'));
+ assert.match(action,/localLogo \? localLogo.palette : await paletteFromLogoUrl\(logoUrl\)/);
+ assert.match(action,/logo_url: resolvedLogo/);
+ assert.match(action,/\.update\(\{/);
+ assert.match(action,/\.eq\('organization_id',organizationId\)/);
+ assert.doesNotMatch(action,/\.upsert\(/);
+ assert.match(action,/primary_color: palette.primary, secondary_color: palette.secondary/);
+ assert.match(action,/data.organization_id !== organizationId/);
+ assert.match(action,/onPaletteApplied\?\.\(palette\)/);
+ assert.doesNotMatch(action,/public_hero_url|public_page_content|refreshMemberships|await refresh\(/);
+ assert.match(settings,/id="adapt-tenant-logo-colors"/);
+ assert.match(settings,/aria-live="polite"[^>]*>\{paletteNotice/);
+});
+test('palette is applied to actual tenant surfaces, not logo pixels or other tenants',()=>{
+ assert.match(dashboard,/appliedPalette\?\.organizationId === activeMembership\?\.organization.id/);
+ assert.match(dashboard,/data-tenant-theme=\{organizationId\} style=\{\{backgroundColor:tenantSecondary\}\}/);
+ assert.match(dashboard,/backgroundColor:tenantSecondary/);
+ assert.match(dashboard,/document\.getElementById\('adapt-tenant-logo-colors'\)\?\.click\(\)/);
+ assert.match(app,/Boolean\(tenantSlug && publicCatalog.brand\)/);
+ assert.match(app,/backgroundColor:publicTheme \? tenantSecondary : undefined/);
+ assert.match(app,/backgroundColor:tenantSecondary,borderBottomColor:tenantPrimary/);
+ assert.match(app,/linear-gradient\(to top, \$\{tenantPrimary\}/);
+ assert.match(app,/backgroundColor:tenantSecondary,borderTopColor:tenantPrimary/);
+});

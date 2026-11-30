@@ -126,6 +126,8 @@ export default function App() {
     /^\d{7,15}$/.test(branding.phone.replace(/\D/g, ''))
       ? branding.phone.trim() : null;
   const tenantPrimary = safeTenantColor(branding.primaryColor, TENANT_DEFAULT_PRIMARY);
+  const tenantSecondary = safeTenantColor(branding.secondaryColor, '#F6F6F4');
+  const publicTheme = Boolean(tenantSlug && publicCatalog.brand);
   const agencyCopy = agencyHeroCopy(publicCompanyName, publicCatalog.brand?.publicHeadline, publicCatalog.brand?.publicDescription, countryProfile.name);
   const publicAgencyServices = publicCatalog.brand?.publicServices || [];
   const page = publicCatalog.brand?.publicPage || DEFAULT_PUBLIC_PAGE;
@@ -483,9 +485,9 @@ export default function App() {
   }
 
   return (
-    <div id="inicio" className="min-h-screen flex flex-col bg-[#F6F6F4] text-slate-900" style={{ '--tenant-primary': tenantPrimary } as React.CSSProperties}>
+    <div id="inicio" className="min-h-screen flex flex-col bg-[#F6F6F4] text-slate-900" data-tenant-theme={publicTheme ? tenantSlug : undefined} style={{ '--tenant-primary': tenantPrimary, backgroundColor:publicTheme ? tenantSecondary : undefined } as React.CSSProperties}>
       {/* 2. TOP BAR CONTRACT: Strictly 1 row, 3 zones (Brand Wordmark — 5 Nav Links — Primary Actions) */}
-      <header className="sticky top-0 z-40 bg-[#F6F6F4]/95 backdrop-blur-md border-b border-stone-200/90">
+      <header className="sticky top-0 z-40 bg-[#F6F6F4]/95 backdrop-blur-md border-b border-stone-200/90" style={publicTheme ? {backgroundColor:tenantSecondary,borderBottomColor:tenantPrimary}:undefined}>
         <div className="mx-auto flex min-h-16 max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-2 lg:flex-nowrap lg:px-6">
           {/* Zone 1: Single text element wordmark */}
           <a
@@ -497,7 +499,7 @@ export default function App() {
               <img src={safeBrandUrl(publicCatalog.brand.logoUrl) || ''} alt={`Logo de ${publicCompanyName}`}
                 className="h-9 max-w-16 shrink-0 object-contain" />
             )}
-            <span className="min-w-0 truncate">{publicCatalog.brand ? publicCompanyName : softwareBrand}</span>
+            <span className="min-w-0 truncate" style={publicTheme?{color:tenantPrimary}:undefined}>{publicCatalog.brand ? publicCompanyName : softwareBrand}</span>
           </a>
 
           {/* Zone 2: 5 clean text navigation links */}
@@ -585,7 +587,7 @@ export default function App() {
       <main className="flex-1">
         {/* HERO SECTION: Single dominant 16:9 architectural focal carrier */}
         <section className="relative overflow-hidden bg-slate-950 text-white"
-          style={tenantSlug && !agencyHeroUrl ? { backgroundColor: tenantPrimary } : undefined}>
+          style={publicTheme ? { backgroundColor: tenantPrimary } : undefined}>
           <div className="absolute inset-0">
             {(!tenantSlug || agencyHeroUrl) && (
               <ResilientImage
@@ -594,7 +596,7 @@ export default function App() {
                 className="h-full w-full object-cover opacity-65"
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-slate-950/30" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/65 to-slate-950/30" style={publicTheme ? {background:`linear-gradient(to top, ${tenantPrimary}, ${tenantPrimary}b3, ${tenantPrimary}4d)`}:undefined} />
           </div>
 
           <div className="relative max-w-[1200px] mx-auto px-6 pt-20 pb-16 md:pt-28 md:pb-24">
@@ -950,7 +952,7 @@ export default function App() {
 
         {/* Tenant offerings are per-agency: no global testimonials, guarantees or marketing claims. */}
         {tenantSlug ? (page.showServices ? (
-          <section id="servicios" className="border-t border-stone-200/90 bg-[#F2F2EE] py-20">
+          <section id="servicios" className="border-t border-stone-200/90 bg-[#F2F2EE] py-20" style={publicTheme?{backgroundColor:tenantSecondary,borderTopColor:tenantPrimary}:undefined}>
             <div className="mx-auto max-w-[1200px] space-y-10 px-6">
               <div className="max-w-3xl">
                 <p className="mb-2 text-xs font-medium tracking-wide text-stone-500">Atención comercial · {publicCompanyName}</p>
@@ -1576,7 +1578,7 @@ export default function App() {
       </main>
 
       {/* QUIET EDITORIAL FOOTER */}
-      <footer className="bg-[#F6F6F4] border-t border-stone-200/90 py-12 text-xs text-stone-600">
+      <footer className="bg-[#F6F6F4] border-t border-stone-200/90 py-12 text-xs text-stone-600" style={publicTheme?{backgroundColor:tenantSecondary,borderTopColor:tenantPrimary}:undefined}>
         <div className="max-w-[1200px] mx-auto px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-1">
             <p className="text-lg font-display font-bold text-slate-900">{tenantSlug ? publicCompanyName : softwareBrand}</p>
