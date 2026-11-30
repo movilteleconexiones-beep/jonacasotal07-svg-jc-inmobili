@@ -75,7 +75,7 @@ export function SettingsModule({ onPaletteApplied }: { onPaletteApplied?: (palet
     setPublicHeroUrl(branding.publicHeroUrl ?? '');
     setPublicOfficeAddress(branding.publicOfficeAddress ?? '');
     setPublicServices(branding.publicServices);
-    setPublicPage(branding.publicPage);
+    setPublicPage(parsePublicPageContent(branding.publicPage));
     setWebsite(branding.website ?? '');
     setLogoUrl(branding.logoUrl ?? '');
     setPrimaryColor(safeTenantColor(branding.primaryColor, TENANT_DEFAULT_PRIMARY));
@@ -459,25 +459,11 @@ export function SettingsModule({ onPaletteApplied }: { onPaletteApplied?: (palet
           <div className="space-y-4 rounded-xl border border-stone-200 bg-white p-4">
             <div>
               <h3 className="font-semibold">Secciones de tu portal público</h3>
-              <p className="mt-1 text-xs text-slate-600">Modifica títulos y textos, y decide qué secciones estarán visibles. Los cambios son exclusivos de tu inmobiliaria y se publican al guardar.</p>
+              <p className="mt-1 text-xs text-slate-600">Personaliza los títulos y textos de tu inmobiliaria. Catálogo, Servicios, Calculadora y Contacto siempre forman parte del menú general. La recepción de datos requiere una política aprobada.</p>
             </div>
             <Field label="Lema sobre la portada (máx. 130)" value={publicPage.introLabel}
               onChange={value => setPublicPage(current => ({...current, introLabel:value}))} maxLength={130} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              {([
-                ['showCatalog','Catálogo de propiedades'],
-                ['showServices','Servicios ofrecidos'],
-                ['showCalculator','Calculadora de estimaciones'],
-                ['showContact','Información y formulario de contacto'],
-              ] as const).map(([key,title]) => (
-                <label key={key} className="flex items-center gap-3 rounded-lg border border-stone-200 px-3 py-2 text-sm">
-                  <input type="checkbox" checked={publicPage[key]} disabled={!can('settings.edit')}
-                    onChange={event => setPublicPage(current => ({...current,[key]:event.target.checked}))}
-                    className="h-4 w-4" />
-                  <span>Mostrar {title.toLowerCase()}</span>
-                </label>
-              ))}
-            </div>
+            <p className="text-xs text-slate-600">Menú obligatorio: Catálogo · Servicios · Calculadora · Contacto. El nombre, los colores, el logo y el contenido siguen siendo propios de cada inmobiliaria.</p>
             <Field label="Título del catálogo (máx. 130)" value={publicPage.catalogTitle}
               onChange={value=>setPublicPage(current=>({...current,catalogTitle:value}))} maxLength={130} />
             <Field label="Título de servicios (máx. 130)" value={publicPage.servicesTitle}

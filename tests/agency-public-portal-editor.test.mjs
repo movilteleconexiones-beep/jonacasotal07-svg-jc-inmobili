@@ -12,7 +12,7 @@ test('tenant section defaults preserve existing public experience',()=>{
   }
 });
 
-test('malformed content is ignored, strings bounded and visibility accepts strict booleans only',()=>{
+test('malformed content is ignored, strings bounded and required sections cannot be hidden',()=>{
   const long='a'.repeat(9000);
   const parsed=parsePublicPageContent({
     introLabel:long, servicesDescription:long, footerDescription:' Cambio ',
@@ -22,11 +22,12 @@ test('malformed content is ignored, strings bounded and visibility accepts stric
   assert.equal(parsed.introLabel.length,130);
   assert.equal(parsed.servicesDescription.length,420);
   assert.equal(parsed.footerDescription,'Cambio');
-  assert.equal(parsed.showCatalog,false);
+  assert.equal(parsed.showCatalog,true);
   assert.equal(parsed.showServices,true);
   assert.equal(parsed.showContact,true);
   assert.equal('unexpected' in parsed,false);
   assert.equal(validPublicPageContent(parsed),true);
+  assert.equal(validPublicPageContent({...parsed,showContact:false}),false);
   assert.equal(validPublicPageContent({...parsed,contactTitle:long}),false);
 });
 
@@ -44,7 +45,7 @@ test('settings editor is per active organization, permission-scoped, editable an
   assert.match(s,/Bajar/);
 });
 
-test('public storefront uses only public catalog and restricts navigation to enabled sections',()=>{
+test('public storefront uses only public catalog and retains all required sections',()=>{
   const app=read('src/App.tsx');
   const hook=read('src/core/use-public-tenant-catalog.ts');
   assert.match(app,/const page = publicCatalog\.brand\?\.publicPage \|\| DEFAULT_PUBLIC_PAGE/);
@@ -104,4 +105,18 @@ test('policy document links fail closed for INMOJCO homepage, private panel and 
   assert.match(settings,/no se admite la portada principal del software/);
   assert.match(app,/const privacyPolicyUrl = safePrivacyPolicyDocumentUrl\(page\.privacyPolicyUrl\)/);
   assert.match(app,/const automaticContactEnabled = Boolean\(tenantSlug && privacyPolicyUrl\)/);
+});
+
+test('mandatory storefront header preserves identical sequence and exclusive central access',()=>{
+ const app=read('src/App.tsx');
+ const header=app.slice(app.indexOf('<header className="sticky top-0'),app.indexOf('</header>',app.indexOf('<header className="sticky top-0')));
+ const order=['href="#catalogo"','href="#servicios"','href="#calculadora"','href="#contacto"','Portafolio (','Consignar Propiedad','href={tenantPrivatePath(tenantSlug)}','Administración central','<AuthAccessButton showIdentity={false} />'];
+ let previous=-1;for(const item of order){const position=header.indexOf(item);assert.ok(position>previous,item);previous=position;}
+ assert.doesNotMatch(header,/page\.show|Academia|Mi inmobiliaria|viewingAnotherAgency/);
+ assert.match(app,/const showCentralAdministration = Boolean\(user && isPlatformAdmin && tenantSlug === PRINCIPAL_PUBLIC_TENANT_SLUG\)/);
+ assert.match(header,/\{showCentralAdministration && \(/);
+ assert.match(app,/const automaticContactEnabled = Boolean\(tenantSlug && privacyPolicyUrl\)/);
+ const s=read('src/modules/settings/SettingsModule.tsx');
+ assert.match(s,/setPublicPage\(parsePublicPageContent\(branding\.publicPage\)\)/);
+ assert.doesNotMatch(s,/\['showContact','Información y formulario de contacto'\]/);
 });

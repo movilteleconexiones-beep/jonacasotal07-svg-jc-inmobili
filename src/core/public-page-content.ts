@@ -54,9 +54,9 @@ export function parsePublicPageContent(value: unknown): PublicPageContent {
       (result as unknown as Record<string, unknown>)[key] = raw.trim().slice(0, length);
     }
   }
-  for (const key of TOGGLES) {
-    if (typeof data[key] === 'boolean') result[key] = data[key] as boolean;
-  }
+  // The four public sections are a uniform product contract. Legacy false flags
+  // remain readable for migration compatibility but cannot hide required sections.
+  for (const key of TOGGLES) result[key] = true;
   return result;
 }
 
@@ -88,6 +88,6 @@ export function validPublicPageContent(value: PublicPageContent): boolean {
   return Object.entries(STRING_LIMITS).every(([key, length]) => {
     const item = (value as unknown as Record<string, unknown>)[key];
     return typeof item === 'string' && item.length <= length;
-  }) && TOGGLES.every(key => typeof value[key] === 'boolean')
+  }) && TOGGLES.every(key => value[key] === true)
     && (!value.privacyPolicyUrl || Boolean(safePrivacyPolicyDocumentUrl(value.privacyPolicyUrl)));
 }
