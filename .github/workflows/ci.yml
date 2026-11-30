@@ -859,6 +859,8 @@ jobs:
         run: node --import tsx --test tests/dashboard-card-navigation.test.mjs
       - name: Colombian geography and catalog filter tests
         run: node --import tsx --test tests/catalog-location.test.mjs
+      - name: Public simulator Colombian units, location and financial arithmetic
+        run: node --import tsx --test tests/public-simulator.test.mjs
       - name: Older official schema, owner trials and monthly overview
         env:
           PGPASSWORD: postgres
