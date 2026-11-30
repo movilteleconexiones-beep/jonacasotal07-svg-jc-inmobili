@@ -4,8 +4,8 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {privacyDraftPdf} from '../src/core/privacy-draft-pdf.ts';
-import {renderPrivacyDraft} from '../src/core/privacy-policy-draft.ts';
+import {privacyDraftPdf,privacyExternalSignaturePdf} from '../src/core/privacy-draft-pdf.ts';
+import {renderPrivacyDraft,ownerPolicyFinalText} from '../src/core/privacy-policy-draft.ts';
 const input={agency:'Inmobiliaria Demo JCO',responsible:'Compañía Ficticia S.A.S.',taxId:'000000000-0',address:'Guarne, Antioquia — ficticio',phone:'3000000000',email:'privacidad@example.com',area:'Administración',services:'Venta y arrendamiento',retention:'Según finalidad y obligaciones',country:'CO'};
 test('actual multipage PDF parses and preserves draft content including Spanish accents',()=>{
  const draft=renderPrivacyDraft(input),pdf=privacyDraftPdf(draft);
@@ -39,4 +39,11 @@ test('download uses PDF MIME, extension and exact confirmed draft',()=>{
  assert.match(ui,/type:'application\/pdf'/);
  assert.match(ui,/borrador\.pdf/);
  assert.match(ui,/Descargar borrador PDF/);
+});
+
+test('external final PDF contains exact policy content and signature space, without draft warning',()=>{
+ const text=ownerPolicyFinalText(renderPrivacyDraft({...input,responsible:'Nombre de ensayo'}));
+ const pdf=privacyExternalSignaturePdf(text);
+ const dir=mkdtempSync(join(tmpdir(),'privacy-final-'));
+ try{const file=join(dir,'final.pdf');writeFileSync(file,pdf,'ascii');const extracted=execFileSync('pdftotext',[file,'-'],{encoding:'utf8'}).replace(/\s+/g,' ');assert.ok(extracted.includes('TEXTO FINAL PARA FIRMA EXTERNA'));assert.ok(extracted.includes('Firma del representante autorizado:'));assert.ok(extracted.includes('10. Vigencia.'));assert.ok(!extracted.includes('NO PUBLICAR'));assert.ok(!extracted.includes('BORRADOR'));}finally{rmSync(dir,{recursive:true,force:true});}
 });

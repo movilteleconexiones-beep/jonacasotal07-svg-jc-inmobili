@@ -50,3 +50,8 @@ export const PRIVACY_SERVICES_SUGGESTION = 'Comercialización, venta, arrendamie
 export function prefillPrivacyDraft(org: {name?:string;legalName?:string;taxId?:string;phone?:string;email?:string}, brand:{country:string;publicOfficeAddress?:string;phone?:string;email?:string;publicServices:{title:string}[]}): PrivacyDraftInput {
  return {agency:org.name||'',country:brand.country,responsible:org.legalName||'',taxId:org.taxId||'',address:brand.publicOfficeAddress||'',phone:brand.phone||org.phone||'',email:brand.email||org.email||'',area:PRIVACY_AREA_SUGGESTION,services:brand.publicServices.map(s=>s.title).join('; '),retention:PRIVACY_RETENTION_SUGGESTION};
 }
+
+/** Exact text for owner adoption; still not signed until the authenticated RPC commits. */
+export function ownerPolicyFinalText(draft:string):string {
+ return draft.replaceAll("BORRADOR PARA REVISIÓN — NO APROBADO, NO FIRMADO, NO PUBLICAR\n\n","").replaceAll("Plantilla candidata CO-INMOBILIARIA-BORRADOR-1 (derivada de la política inmobiliaria v1.2 de INMOJCO, no de su firma).\n\n","Versión de plantilla CO-INMOBILIARIA-AUTOGESTION-1.\n\n").replaceAll("Plazos declarados para revisión: ","Plazos de conservación declarados: ").replaceAll("Pendiente de aprobación auténtica y publicación efectiva por su propio responsable.","Rige desde su adopción y publicación por su responsable.").replaceAll("Este borrador no acredita matrícula ni habilitación comercial.","Esta política no acredita matrícula ni habilitación comercial.").replaceAll("Marco de referencia de la plantilla:","Marco de referencia:").replaceAll(" Validar normas vigentes, finalidades y obligaciones específicas antes de aprobación.","");
+}
