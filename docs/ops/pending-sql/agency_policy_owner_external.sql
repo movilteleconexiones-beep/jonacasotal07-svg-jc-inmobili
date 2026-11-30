@@ -85,7 +85,12 @@ BEGIN
  PERFORM 1 FROM public.organizations WHERE id=target_org AND status='ACTIVE' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'active organization required' USING ERRCODE='42501'; END IF;
  request_id:=public.submit_agency_policy_draft(target_org,draft_text);
- IF pdf_sha IS NULL OR pdf_sha !~ '^[0-9a-f]{64}
+ IF pdf_sha IS NULL OR pdf_sha !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'PDF digest required' USING ERRCODE='22023'; END IF;
+ SELECT e.* INTO u FROM private.agency_policy_external_uploads e WHERE e.id=target_upload AND e.organization_id=target_org AND e.actor_user_id=actor AND e.request_id=adopt_and_publish_own_external_policy.request_id AND e.received_at IS NOT NULL FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'own received upload required' USING ERRCODE='42501'; END IF;
+ SELECT o.id INTO object_uuid FROM storage.objects o WHERE o.bucket_id='jco-policy-evidence-private' AND o.name=u.storage_path AND o.metadata->>'mimetype'='application/pdf'
+ AND CASE WHEN coalesce(o.metadata->>'size','')~'^[0-9]{1,8}$' THEN (o.metadata->>'size')::integer BETWEEN 5 AND 10485760 ELSE false END;
+ IF NOT FOUND THEN RAISE EXCEPTION 'PDF missing' USING ERRCODE='22023'; END IF;
  SELECT d.document_id INTO doc_id FROM private.agency_policy_owner_declarations d
  WHERE d.organization_id=target_org AND d.draft_request_id=request_id AND d.actor_user_id=actor;
  IF doc_id IS NULL THEN
@@ -113,55 +118,5 @@ BEGIN
  VALUES(target_org,actor,'agency.policy.owner_external_adopted','agency_policy',doc_id,pg_catalog.jsonb_build_object('authority','self_declared','document_sha256',actual_sha,'declaration_version','owner-authority-and-content-v1','public_intake_enabled',true,'external_signature','owner_attested','owner_attested_pdf_sha256',pdf_sha));
  RETURN link;
 END $fn$;
- THEN RAISE EXCEPTION 'PDF digest required' USING ERRCODE='22023'; END IF;
- SELECT * INTO u FROM private.agency_policy_external_uploads WHERE id=target_upload AND organization_id=target_org AND actor_user_id=actor AND request_id=adopt_and_publish_own_external_policy.request_id AND received_at IS NOT NULL FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'own received upload required' USING ERRCODE='42501'; END IF;
- SELECT o.id INTO object_uuid FROM storage.objects o WHERE o.bucket_id='jco-policy-evidence-private' AND o.name=u.storage_path AND o.metadata->>'mimetype'='application/pdf'
- AND CASE WHEN coalesce(o.metadata->>'size','')~'^[0-9]{1,8}
- SELECT d.document_id INTO doc_id FROM private.agency_policy_owner_declarations d
- WHERE d.organization_id=target_org AND d.draft_request_id=request_id AND d.actor_user_id=actor;
- IF doc_id IS NULL THEN
-  SELECT id INTO rep_id FROM private.agency_policy_representatives WHERE organization_id=target_org AND user_id=actor AND revoked_at IS NULL FOR SHARE;
-  IF rep_id IS NULL THEN
-   INSERT INTO private.agency_policy_representatives(organization_id,user_id,verification_reference)
-   VALUES(target_org,actor,'SELF_DECLARED_AUTHORITY — not independently verified') RETURNING id INTO rep_id;
-  END IF;
-  INSERT INTO private.agency_policy_reviewed_documents(organization_id,template_version,document_text,review_reference)
-  VALUES(target_org,'CO-INMOBILIARIA-AUTOGESTION-1',final_text,'OWNER_SELF_REVIEW — no central approval') RETURNING id INTO doc_id;
-  INSERT INTO private.agency_policy_owner_declarations(organization_id,document_id,actor_user_id,representative_id,draft_request_id,declaration_version)
-  VALUES(target_org,doc_id,actor,rep_id,request_id,'owner-authority-and-content-v1');
- END IF;
- -- Existing signing RPC verifies fresh TOTP against signed JWT AND live Auth session;
- -- failure rolls back the declaration, document, signature, publication and intake.
- link:=public.sign_and_publish_agency_policy(target_org,doc_id,expected_sha,true);
- PERFORM public.set_agency_public_intake(target_org,true);
- INSERT INTO public.audit_log(organization_id,actor_user_id,action,entity_type,entity_id,metadata)
- VALUES(target_org,actor,'agency.policy.owner_adopted','agency_policy',doc_id,pg_catalog.jsonb_build_object('authority','self_declared','document_sha256',actual_sha,'declaration_version','owner-authority-and-content-v1','public_intake_enabled',true));
- RETURN link;
-END $fn$;
- THEN (o.metadata->>'size')::integer BETWEEN 5 AND 10485760 ELSE false END;
- IF NOT FOUND THEN RAISE EXCEPTION 'PDF missing' USING ERRCODE='22023'; END IF;
- SELECT d.document_id INTO doc_id FROM private.agency_policy_owner_declarations d
- WHERE d.organization_id=target_org AND d.draft_request_id=request_id AND d.actor_user_id=actor;
- IF doc_id IS NULL THEN
-  SELECT id INTO rep_id FROM private.agency_policy_representatives WHERE organization_id=target_org AND user_id=actor AND revoked_at IS NULL FOR SHARE;
-  IF rep_id IS NULL THEN
-   INSERT INTO private.agency_policy_representatives(organization_id,user_id,verification_reference)
-   VALUES(target_org,actor,'SELF_DECLARED_AUTHORITY — not independently verified') RETURNING id INTO rep_id;
-  END IF;
-  INSERT INTO private.agency_policy_reviewed_documents(organization_id,template_version,document_text,review_reference)
-  VALUES(target_org,'CO-INMOBILIARIA-AUTOGESTION-1',final_text,'OWNER_SELF_REVIEW — no central approval') RETURNING id INTO doc_id;
-  INSERT INTO private.agency_policy_owner_declarations(organization_id,document_id,actor_user_id,representative_id,draft_request_id,declaration_version)
-  VALUES(target_org,doc_id,actor,rep_id,request_id,'owner-authority-and-content-v1');
- END IF;
- -- Existing signing RPC verifies fresh TOTP against signed JWT AND live Auth session;
- -- failure rolls back the declaration, document, signature, publication and intake.
- link:=public.sign_and_publish_agency_policy(target_org,doc_id,expected_sha,true);
- PERFORM public.set_agency_public_intake(target_org,true);
- INSERT INTO public.audit_log(organization_id,actor_user_id,action,entity_type,entity_id,metadata)
- VALUES(target_org,actor,'agency.policy.owner_adopted','agency_policy',doc_id,pg_catalog.jsonb_build_object('authority','self_declared','document_sha256',actual_sha,'declaration_version','owner-authority-and-content-v1','public_intake_enabled',true));
- RETURN link;
-END $fn$;
-
 REVOKE ALL ON FUNCTION public.adopt_and_publish_own_external_policy(uuid,text,text,uuid,text,boolean,boolean,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.adopt_and_publish_own_external_policy(uuid,text,text,uuid,text,boolean,boolean,boolean) TO authenticated;
