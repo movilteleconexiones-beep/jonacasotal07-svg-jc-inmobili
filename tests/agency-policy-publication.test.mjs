@@ -60,3 +60,14 @@ test('review requires independent platform admin, recent MFA, exact request and 
  assert.doesNotMatch(sql,/INSERT INTO private\.agency_policy_signature_evidence|INSERT INTO private\.consignment_policy_approvals|UPDATE private\.property_intake_sites/);
  assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/Aprobar revisión para firma del titular/);
 });
+
+test('MFA enrollment is explicit and account-bound without external QR services',()=>{
+ const ui=read('src/components/PolicyMfaEnrollment.tsx');
+ assert.match(ui,/supabase\.auth\.mfa\.enroll\(\{factorType:'totp'/);
+ assert.match(ui,/data\.user\?\.id!==userId/);
+ assert.match(ui,/supabase\.auth\.mfa\.challengeAndVerify/);
+ assert.match(ui,/item\?\.status==='verified'/);
+ assert.doesNotMatch(ui,/localStorage|sessionStorage|dangerouslySetInnerHTML|console\./);
+ assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/<PolicyMfaEnrollment/);
+ assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/<PolicyMfaEnrollment/);
+});

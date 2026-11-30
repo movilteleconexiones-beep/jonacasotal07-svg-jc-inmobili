@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {validateSignedLeasePdf} from '../../core/signed-lease-pdf';
 import {supabase} from '../../lib/supabase';
 import {useAuth} from '../../core/auth-context';
+import {PolicyMfaEnrollment} from '../../components/PolicyMfaEnrollment';
 interface Reviewed {document_id:string;template_version:string;document_sha256:string;reviewed_at:string;published_url:string|null}
 interface Document {document_id:string;template_version:string;document_text:string;document_sha256:string}
 export function AgencyPolicySignature({organizationId,draft}:{organizationId:string;draft:string}) {
@@ -99,7 +100,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border p-3">{doc.document_text}</pre>
    <p className="break-all text-xs">SHA-256: {doc.document_sha256}</p>
    <label className="flex items-start gap-2"><input type="checkbox" checked={accepted} disabled={busy} onChange={e=>setAccepted(e.target.checked)}/>He leído el documento exacto y, como representante autorizado, acepto su contenido y autorizo su publicación mediante firma electrónica.</label>
-   {factors.length===0?<p className="text-sm text-amber-800">Para firmar necesitas un factor TOTP verificado. La habilitación del mecanismo requiere un proceso de enrolamiento seguro.</p>:<>
+   {factors.length===0?<PolicyMfaEnrollment onEnabled={()=>{setAccepted(false);void open(doc.document_id);}}/>:<>
    <label className="block text-sm">Autenticador<select value={factor} disabled={busy} onChange={e=>setFactor(e.target.value)} className="block rounded border p-2">{factors.map((f,i)=><option key={f.id} value={f.id}>{f.friendly_name||'Autenticador '+(i+1)}</option>)}</select></label>
    <label className="block text-sm">Código de seis dígitos<input inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} className="block rounded border p-2"/></label>
    <button type="button" disabled={busy||!accepted||!/^\d{6}$/.test(code)} onClick={()=>void sign()} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Firmar y publicar</button></>}
