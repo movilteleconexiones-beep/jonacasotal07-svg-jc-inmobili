@@ -1145,7 +1145,7 @@ export default function App() {
         )}
 
         {/* SECTION 3: INTERACTIVE PATRIMONIAL & RENTAL ADMINISTRATION SIMULATOR */}
-        {(!tenantSlug || page.showCalculator) && <PatrimonialSimulator branding={branding} allowInquiry={!tenantSlug || page.showContact} onRequestDiagnostic={handleRequestDiagnosticFromSimulator} />}
+        {(!tenantSlug || page.showCalculator) && <PatrimonialSimulator branding={branding} allowInquiry={!tenantSlug || page.showContact} key={tenantSlug || "public"} properties={publicCatalog.properties} catalogComplete={publicCatalog.complete && !publicCatalog.error} onRequestDiagnostic={handleRequestDiagnosticFromSimulator} />}
 
         {/* SECTION 4: JCO INMOBILEARNING (EXCLUSIVE REAL ESTATE ACADEMY) */}
         {showPlatformInformation && <section id="inmobilearning" className="py-20 border-t border-stone-200/90 bg-[var(--tenant-primary)] text-white">
