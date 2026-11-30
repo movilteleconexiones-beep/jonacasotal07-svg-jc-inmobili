@@ -35,3 +35,16 @@ test('intake activation is explicit and requires exact current signed policy',()
  assert.match(sql,/FROM PUBLIC,anon,authenticated,service_role/);
  assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/Habilitar consignaciones/);
 });
+
+test('external signed PDF is quarantined and never automatically approved',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_external_pdf.sql');
+ assert.match(sql,/'jco-policy-evidence-private','jco-policy-evidence-private',false,10485760/);
+ assert.match(sql,/u.actor_user_id=auth.uid\(\)/);
+ assert.match(sql,/private\.agency_policy_is_owner/);
+ assert.match(sql,/PENDING_REVIEW/);
+ assert.doesNotMatch(sql,/INSERT INTO private\.consignment_policy_approvals|UPDATE private\.property_intake_sites|FOR (SELECT|UPDATE|DELETE|ALL) TO authenticated/);
+ const ui=read('src/modules/settings/AgencyPolicySignature.tsx');
+ assert.match(ui,/validateSignedLeasePdf\(externalFile\)/);
+ assert.match(ui,/Enviar PDF firmado a revisión/);
+ assert.match(ui,/upsert:false/);
+});

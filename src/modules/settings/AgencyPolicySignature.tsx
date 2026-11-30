@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {validateSignedLeasePdf} from '../../core/signed-lease-pdf';
 import {supabase} from '../../lib/supabase';
 import {useAuth} from '../../core/auth-context';
 interface Reviewed {document_id:string;template_version:string;document_sha256:string;reviewed_at:string;published_url:string|null}
@@ -10,6 +11,10 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[code,setCode]=useState(''),[factor,setFactor]=useState(''),[factors,setFactors]=useState<{id:string;friendly_name?:string}[]>([]);
  const [url,setUrl]=useState('');
  const [intakeNotice,setIntakeNotice]=useState('');
+ const [externalFile,setExternalFile]=useState<File|null>(null);
+ const [externalAccepted,setExternalAccepted]=useState(false);
+ const [pendingUpload,setPendingUpload]=useState<{id:string;draft:string;file:File}|null>(null);
+ useEffect(()=>{setExternalAccepted(false);setExternalFile(null);setPendingUpload(null);},[draft]);
  useEffect(()=>{
   if(!owner)return;
   let live=true;
@@ -44,6 +49,31 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    setUrl(data);setAccepted(false);setMessage('Documento firmado y publicado.');
   }catch(e){setMessage(e instanceof Error?e.message:'No se completó la operación.');}finally{setBusy(false);}
  }
+ async function sendExternal(){
+  if(!externalFile||!externalAccepted||!draft||busy)return;
+  setBusy(true);setMessage('');
+  try{
+   const errorText=await validateSignedLeasePdf(externalFile);
+   if(errorText)throw Error(errorText);
+   let id=pendingUpload?.draft===draft&&pendingUpload.file===externalFile?pendingUpload.id:null;
+   if(!id){
+    const {data:request,error:requestError}=await supabase.rpc('submit_agency_policy_draft',{target_org:organizationId,draft_text:draft});
+    if(requestError||!request)throw Error('No se pudo registrar el borrador.');
+    const {data:reservation,error:reserveError}=await supabase.rpc('reserve_agency_policy_pdf',{target_org:organizationId,target_request:request});
+    if(reserveError||reservation?.length!==1)throw Error('No se pudo reservar la carga del PDF.');
+    const row=reservation[0];
+    if(typeof row.upload_id!=='string'||typeof row.storage_path!=='string'||!row.storage_path.startsWith(organizationId+'/'))throw Error('Reserva de archivo inválida.');
+    const {error:uploadError}=await supabase.storage.from('jco-policy-evidence-private').upload(row.storage_path,externalFile,{contentType:'application/pdf',upsert:false});
+    if(uploadError)throw Error('No se pudo confirmar la carga del PDF. No se ha aprobado ningún documento.');
+    id=row.upload_id;
+    setPendingUpload({id:row.upload_id,draft,file:externalFile});
+   }
+   const {data,error}=await supabase.rpc('confirm_agency_policy_pdf',{target_org:organizationId,target_upload:id});
+   if(error||data!==id)throw Error('Carga pendiente de confirmar. Reintenta con el mismo archivo.');
+   setExternalAccepted(false);setExternalFile(null);setPendingUpload(null);
+   setMessage('PDF recibido para revisión privada. No está aprobado ni publicado. Referencia: '+id);
+  }catch(e){setMessage(e instanceof Error?e.message:'No fue posible enviar el documento.');}finally{setBusy(false);}
+ }
  async function setIntake(enabled:boolean){
   if(busy||!owner)return;
   setBusy(true);setIntakeNotice('');
@@ -57,6 +87,13 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   <h3 className="font-semibold">Revisión y firma electrónica</h3>
   <p className="text-sm">Envía los datos reales del responsable para revisión. Solo un representante verificado puede aceptar el documento final exacto. No se modifica tu política vigente hasta publicar correctamente.</p>
   <button type="button" disabled={busy||!draft} onClick={()=>void submit()} className="rounded-lg border px-4 py-2 disabled:opacity-50">Enviar borrador a revisión</button>
+  <div className="space-y-2 rounded-lg border p-3">
+   <h4 className="font-semibold">Subir documento firmado externamente</h4>
+   <p className="text-sm">Adjunta únicamente el documento final firmado por el responsable. El PDF de borrador no es una política aprobada. Se enviará a revisión privada; la carga no habilita consignaciones.</p>
+   <label className="block text-sm">Seleccionar PDF firmado<input type="file" accept=".pdf,application/pdf" disabled={busy||!draft} onChange={e=>{setExternalFile(e.currentTarget.files?.[0]||null);setExternalAccepted(false);setPendingUpload(null);}} className="block w-full rounded border p-2"/></label>
+   <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={externalAccepted} disabled={busy||!externalFile||!draft} onChange={e=>setExternalAccepted(e.target.checked)}/>Confirmo que presento el documento final firmado para su revisión y que tengo autorización para hacerlo.</label>
+   <button type="button" disabled={busy||!draft||!externalFile||!externalAccepted} onClick={()=>void sendExternal()} className="rounded-lg border px-4 py-2 disabled:opacity-50">Enviar PDF firmado a revisión</button>
+  </div>
   {list.length===0?<p className="text-sm">No tienes documentos revisados disponibles para firma.</p>:list.map(item=><div key={item.document_id} className="flex flex-wrap gap-2 items-center"><span>{item.template_version}</span><button type="button" disabled={busy} onClick={()=>void open(item.document_id)} className="underline">Revisar documento</button>{item.published_url&&<span>Publicado</span>}</div>)}
   {doc&&<div className="space-y-3">
    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border p-3">{doc.document_text}</pre>
