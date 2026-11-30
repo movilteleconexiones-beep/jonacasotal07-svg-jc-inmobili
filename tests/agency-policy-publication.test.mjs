@@ -97,3 +97,16 @@ test('external approval and publication are separate, explicit and never expose 
  assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/publish_reviewed_external_agency_policy/);
  assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/review_agency_external_pdf/);
 });
+
+test('owner self adoption replaces central approval and enables intake atomically',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_owner_self_service.sql');
+ assert.match(sql,/private\.agency_policy_is_owner\(target_org\)/);
+ assert.match(sql,/authority_declared IS DISTINCT FROM true OR accepted IS DISTINCT FROM true/);
+ assert.match(sql,/SELF_DECLARED_AUTHORITY/);
+ assert.match(sql,/actual_sha IS DISTINCT FROM expected_sha/);
+ assert.match(sql,/public\.sign_and_publish_agency_policy\(target_org,doc_id,expected_sha,true\)/);
+ assert.match(sql,/public\.set_agency_public_intake\(target_org,true\)/);
+ assert.match(sql,/REVOKE EXECUTE ON FUNCTION public\.review_agency_policy_for_signature/);
+ assert.doesNotMatch(read('src/modules/platform/SuperAdminModule.tsx'),/<AgencyPolicyReview/);
+ assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/Firmar, publicar y habilitar/);
+});

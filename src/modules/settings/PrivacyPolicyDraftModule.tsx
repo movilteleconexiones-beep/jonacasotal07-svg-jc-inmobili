@@ -38,7 +38,7 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
     <button type="button" onClick={onClose} className="rounded-lg border px-3 py-2 text-sm">Volver a configuración</button>
     <h2 className="text-xl font-bold">Políticas de privacidad de mi inmobiliaria</h2>
     <p className="text-sm text-slate-600">Completa los datos reales de la entidad responsable. Los datos registrados de tu inmobiliaria se precargan; comprueba su exactitud. Puedes usar un correo personal o corporativo que atiendas. El área y la conservación son propuestas editables; confirma que correspondan a tu actividad.</p>
-    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Borrador para revisión. La firma y publicación requieren revisión del documento y verificación del representante. No sustituye ni revoca tu política vigente.</p>
+    <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Borrador para revisión. La firma y publicación requieren revisión propia, declaración de representación y autenticación reforzada. No sustituye ni revoca tu política vigente.</p>
     <div className="text-sm font-semibold">{input.agency} · {input.country}</div>
     {loading ? <p>Consultando identidad de la inmobiliaria…</p> : <div className="grid gap-3 md:grid-cols-2">
       {rows.map(([key,label])=><div key={key}><label className="block text-sm font-medium">
