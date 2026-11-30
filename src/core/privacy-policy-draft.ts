@@ -42,3 +42,11 @@ export function renderPrivacyDraft(input: PrivacyDraftInput): string {
     'Marco de referencia de la plantilla: Ley 1581 de 2012; Decreto 1074 de 2015; Ley 1266 de 2008 y Ley 2157 de 2021 cuando apliquen; Ley 2300 de 2023; Ley 962 de 2005. Validar normas vigentes, finalidades y obligaciones específicas antes de aprobación.'
   ].join('\n\n');
 }
+
+export const PRIVACY_AREA_SUGGESTION = 'Administración y atención al cliente';
+export const PRIVACY_RETENTION_SUGGESTION = 'Los datos personales serán conservados durante el tiempo necesario para cumplir las finalidades autorizadas, las obligaciones contractuales, comerciales, contables, tributarias y legales aplicables. Una vez cumplidas dichas finalidades y vencidos los plazos legales de conservación, los datos serán eliminados o anonimizados de manera segura, salvo que exista una obligación legal de conservarlos.';
+export const PRIVACY_SERVICES_SUGGESTION = 'Comercialización, venta, arrendamiento, consignación, promoción y administración de bienes inmuebles, gestión de contratos inmobiliarios y atención a propietarios, arrendatarios y clientes.';
+/** Only tenant-scoped existing data. Never infer a legal representative or tax ID from a login. */
+export function prefillPrivacyDraft(org: {name?:string;legalName?:string;taxId?:string;phone?:string;email?:string}, brand:{country:string;publicOfficeAddress?:string;phone?:string;email?:string;publicServices:{title:string}[]}): PrivacyDraftInput {
+ return {agency:org.name||'',country:brand.country,responsible:org.legalName||'',taxId:org.taxId||'',address:brand.publicOfficeAddress||'',phone:brand.phone||org.phone||'',email:brand.email||org.email||'',area:PRIVACY_AREA_SUGGESTION,services:brand.publicServices.map(s=>s.title).join('; '),retention:PRIVACY_RETENTION_SUGGESTION};
+}
