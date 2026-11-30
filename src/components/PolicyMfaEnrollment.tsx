@@ -1,6 +1,6 @@
 import {useState,useRef,useEffect} from 'react';
-import {supabase} from '../../lib/supabase';
-import {useAuth} from '../../core/auth-context';
+import {supabase} from '../lib/supabase';
+import {useAuth} from '../core/auth-context';
 
 interface Enrollment {id:string;qr:string;secret:string}
 function EnrollmentForm({userId,onEnabled}:{userId:string;onEnabled:()=>void}){
