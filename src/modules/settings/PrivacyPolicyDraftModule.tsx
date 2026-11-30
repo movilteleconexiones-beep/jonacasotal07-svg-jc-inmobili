@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { privacyDraftPdf } from '../../core/privacy-draft-pdf';
 import { useAuth } from '../../core/auth-context';
 import { useTenantBranding } from '../../core/use-tenant-branding';
 import { privacyDraftErrors, renderPrivacyDraft, prefillPrivacyDraft, PRIVACY_SERVICES_SUGGESTION, type PrivacyDraftInput } from '../../core/privacy-policy-draft';
@@ -9,6 +10,7 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
   const [fields,setFields]=useState<Partial<PrivacyDraftInput>>({});
   const input:PrivacyDraftInput={...prefillPrivacyDraft(activeMembership?.organization||{},branding),...fields};
   const [confirmedDraft,setConfirmedDraft]=useState('');
+  const [exportError,setExportError]=useState('');
   const errors=privacyDraftErrors(input);
   const draft=useMemo(()=>errors.length?'':renderPrivacyDraft(input),[JSON.stringify(input)]);
   const confirmed=Boolean(draft && confirmedDraft===draft);
@@ -21,10 +23,15 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
   ];
   function download() {
     if(!draft || loading || !confirmed)return;
-    const url=URL.createObjectURL(new Blob([draft],{type:'text/plain;charset=utf-8'}));
-    const link=document.createElement('a');
-    link.href=url;link.download='politica-privacidad-'+activeMembership!.organization.slug+'-borrador.txt';
-    link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setExportError('');
+    try{
+      const pdf=privacyDraftPdf(draft);
+      const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+      const link=document.createElement('a');
+      link.href=url;link.download='politica-privacidad-'+activeMembership!.organization.slug+'-borrador.pdf';
+      document.body.appendChild(link);
+      try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+    }catch(error){setExportError(error instanceof Error?error.message:'No fue posible generar el PDF.');}
   }
   return <section className="space-y-4 rounded-2xl border bg-white p-5">
     <button type="button" onClick={onClose} className="rounded-lg border px-3 py-2 text-sm">Volver a configuración</button>
@@ -41,6 +48,6 @@ export function PrivacyPolicyDraftModule({onClose}:{onClose:()=>void}) {
       </div>)}
     </div>}
     {!loading && errors.length>0 && <p className="text-xs text-slate-600">Completa todos los campos. {input.country!=='CO'?'Este país requiere una plantilla normativa específica.':''}</p>}
-    {draft && !loading && <><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmedDraft(e.target.checked?draft:'')}/>Confirmo que los datos y las finalidades reflejan mi inmobiliaria. Esta revisión no constituye firma ni aprobación legal.</label><pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border bg-stone-50 p-4 text-sm">{draft}</pre><button type="button" onClick={download} disabled={!confirmed} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Descargar borrador</button></>}
+    {draft && !loading && <><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmedDraft(e.target.checked?draft:'')}/>Confirmo que los datos y las finalidades reflejan mi inmobiliaria. Esta revisión no constituye firma ni aprobación legal.</label><pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border bg-stone-50 p-4 text-sm">{draft}</pre><button type="button" onClick={download} disabled={!confirmed} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Descargar borrador PDF</button>{exportError&&<p role="alert" className="text-sm text-red-700">{exportError}</p>}</>}
   </section>;
 }

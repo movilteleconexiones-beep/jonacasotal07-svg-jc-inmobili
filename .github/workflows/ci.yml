@@ -1012,6 +1012,8 @@ jobs:
         run: node --import tsx --test tests/tenant-logo-palette-site.test.mjs
       - name: Agency privacy candidate draft isolation tests
         run: node --import tsx --test tests/tenant-privacy-draft.test.mjs
+      - name: Parse generated agency privacy draft PDF
+        run: node --import tsx --test tests/tenant-privacy-draft-pdf.test.mjs
       - name: Tenant rent editing and paid payment safety UI regression
         run: node --test tests/safe-tenant-rent-edit.test.mjs
       - name: Future rent amendment and unpaid correction financial SQL regression
