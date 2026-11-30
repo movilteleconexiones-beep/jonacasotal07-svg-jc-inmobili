@@ -65,7 +65,7 @@ END $fn$;
 REVOKE EXECUTE ON FUNCTION public.publish_reviewed_external_agency_policy(uuid,uuid,text,text,boolean) FROM authenticated;
 CREATE FUNCTION public.adopt_and_publish_own_external_policy(target_org uuid,draft_text text,expected_sha text,target_upload uuid,pdf_sha text,authority_declared boolean,accepted boolean,external_signed_declared boolean)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
-DECLARE actor uuid:=auth.uid(); request_id uuid; doc_id uuid; rep_id uuid; final_text text; actual_sha text; link text; u private.agency_policy_external_uploads%ROWTYPE; object_uuid uuid; evidence_uuid uuid;
+DECLARE actor uuid:=auth.uid(); own_request_id uuid; doc_id uuid; rep_id uuid; final_text text; actual_sha text; link text; u private.agency_policy_external_uploads%ROWTYPE; object_uuid uuid; evidence_uuid uuid;
 BEGIN
  IF NOT private.agency_policy_is_owner(target_org) OR authority_declared IS DISTINCT FROM true OR accepted IS DISTINCT FROM true OR external_signed_declared IS DISTINCT FROM true THEN
  RAISE EXCEPTION 'owner authority and explicit acceptance required' USING ERRCODE='42501'; END IF;
@@ -84,15 +84,15 @@ BEGIN
  THEN RAISE EXCEPTION 'exact final policy required' USING ERRCODE='22023'; END IF;
  PERFORM 1 FROM public.organizations WHERE id=target_org AND status='ACTIVE' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'active organization required' USING ERRCODE='42501'; END IF;
- request_id:=public.submit_agency_policy_draft(target_org,draft_text);
+ own_request_id:=public.submit_agency_policy_draft(target_org,draft_text);
  IF pdf_sha IS NULL OR pdf_sha !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'PDF digest required' USING ERRCODE='22023'; END IF;
- SELECT e.* INTO u FROM private.agency_policy_external_uploads e WHERE e.id=target_upload AND e.organization_id=target_org AND e.actor_user_id=actor AND e.request_id=adopt_and_publish_own_external_policy.request_id AND e.received_at IS NOT NULL FOR SHARE;
+ SELECT e.* INTO u FROM private.agency_policy_external_uploads e WHERE e.id=target_upload AND e.organization_id=target_org AND e.actor_user_id=actor AND e.request_id=own_request_id AND e.received_at IS NOT NULL FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'own received upload required' USING ERRCODE='42501'; END IF;
  SELECT o.id INTO object_uuid FROM storage.objects o WHERE o.bucket_id='jco-policy-evidence-private' AND o.name=u.storage_path AND o.metadata->>'mimetype'='application/pdf'
  AND CASE WHEN coalesce(o.metadata->>'size','')~'^[0-9]{1,8}$' THEN (o.metadata->>'size')::integer BETWEEN 5 AND 10485760 ELSE false END;
  IF NOT FOUND THEN RAISE EXCEPTION 'PDF missing' USING ERRCODE='22023'; END IF;
  SELECT d.document_id INTO doc_id FROM private.agency_policy_owner_declarations d
- WHERE d.organization_id=target_org AND d.draft_request_id=request_id AND d.actor_user_id=actor;
+ WHERE d.organization_id=target_org AND d.draft_request_id=own_request_id AND d.actor_user_id=actor;
  IF doc_id IS NULL THEN
   SELECT id INTO rep_id FROM private.agency_policy_representatives WHERE organization_id=target_org AND user_id=actor AND revoked_at IS NULL FOR SHARE;
   IF rep_id IS NULL THEN
@@ -102,7 +102,7 @@ BEGIN
   INSERT INTO private.agency_policy_reviewed_documents(organization_id,template_version,document_text,review_reference)
   VALUES(target_org,'CO-INMOBILIARIA-AUTOGESTION-1',final_text,'OWNER_SELF_REVIEW — no central approval') RETURNING id INTO doc_id;
   INSERT INTO private.agency_policy_owner_declarations(organization_id,document_id,actor_user_id,representative_id,draft_request_id,declaration_version)
-  VALUES(target_org,doc_id,actor,rep_id,request_id,'owner-authority-and-content-v1');
+  VALUES(target_org,doc_id,actor,rep_id,own_request_id,'owner-authority-and-content-v1');
  END IF;
  -- Existing signing RPC verifies fresh TOTP against signed JWT AND live Auth session;
  -- failure rolls back the declaration, document, signature, publication and intake.
