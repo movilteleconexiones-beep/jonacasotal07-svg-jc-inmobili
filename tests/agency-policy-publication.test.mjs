@@ -71,3 +71,15 @@ test('MFA enrollment is explicit and account-bound without external QR services'
  assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/<PolicyMfaEnrollment/);
  assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/<PolicyMfaEnrollment/);
 });
+
+test('external review files are accessible only to an independent platform reviewer and forced private download',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_external_review.sql');
+ assert.match(sql,/public\.is_platform_admin\(\)/);
+ assert.match(sql,/u\.received_at IS NOT NULL AND u\.actor_user_id<>auth.uid\(\)/);
+ assert.match(sql,/bucket_id='jco-policy-evidence-private' AND public\.can_review_agency_policy_pdf\(name\)/);
+ assert.doesNotMatch(sql,/INSERT INTO private\.consignment_policy_approvals|UPDATE private\.property_intake_sites|FOR (UPDATE|DELETE|ALL) TO authenticated/);
+ const ui=read('src/modules/platform/AgencyPolicyReview.tsx');
+ assert.match(ui,/\.download\(file.storage_path\)/);
+ assert.match(ui,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.doesNotMatch(ui,/createSignedUrl|getPublicUrl|<iframe/);
+});
