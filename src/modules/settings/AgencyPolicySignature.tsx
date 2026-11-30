@@ -4,6 +4,7 @@ import {supabase} from '../../lib/supabase';
 import {useAuth} from '../../core/auth-context';
 import {PolicyMfaEnrollment} from '../../components/PolicyMfaEnrollment';
 import {ownerPolicyFinalText} from '../../core/privacy-policy-draft';
+import {privacyExternalSignaturePdf} from '../../core/privacy-draft-pdf';
 interface Reviewed {document_id:string;template_version:string;document_sha256:string;reviewed_at:string;published_url:string|null}
 interface Document {document_id:string;template_version:string;document_text:string;document_sha256:string}
 export function AgencyPolicySignature({organizationId,draft}:{organizationId:string;draft:string}) {
@@ -71,6 +72,15 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    if(error||typeof data!=='string'||!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/agency-policy-public\/[0-9a-f-]+$/.test(data))throw Error('Firma/publicación no completada. Verifica la revisión, representación y habilitación.');
    setUrl(data);setAccepted(false);setMessage(externalHash?'Texto de política externa revisada publicado. El PDF firmado permanece privado.':'Documento firmado y publicado.');
   }catch(e){setMessage(e instanceof Error?e.message:'No se completó la operación.');}finally{setBusy(false);}
+ }
+ function downloadFinal(){
+  if(!draft||busy)return;
+  try{
+   const pdf=privacyExternalSignaturePdf(selfText);
+   const href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
+   const link=document.createElement('a');link.href=href;link.download='politica-final-para-firma.pdf';document.body.appendChild(link);
+   try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(href),30000);}
+  }catch(e){setMessage(e instanceof Error?e.message:'No se pudo generar el PDF final.');}
  }
  async function sendExternal(){
   if(!externalFile||!externalAccepted||!draft||busy)return;
@@ -147,6 +157,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   <div className="space-y-2 rounded-lg border p-3">
    <h4 className="font-semibold">Subir documento firmado externamente</h4>
    <p className="text-sm">Adjunta únicamente el documento final firmado por el responsable. La carga queda privada y no habilita consignaciones. Podrás autorizar la publicación sin revisión de Administración central. El sistema comprueba archivo e integridad; tú declaras la autenticidad de la firma y la coincidencia del texto.</p>
+   <button type="button" disabled={busy||!draft} onClick={downloadFinal} className="rounded-lg border px-4 py-2 disabled:opacity-50">Descargar texto final PDF para firmar externamente</button>
    <label className="block text-sm">Seleccionar PDF firmado<input type="file" accept=".pdf,application/pdf" disabled={busy||!draft} onChange={e=>{setExternalFile(e.currentTarget.files?.[0]||null);setExternalAccepted(false);setPendingUpload(null);setReceived(null);setExternalOpen(false);}} className="block w-full rounded border p-2"/></label>
    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={externalAccepted} disabled={busy||!externalFile||!draft} onChange={e=>setExternalAccepted(e.target.checked)}/>Confirmo que adjunto mi documento final firmado y tengo autorización para hacerlo.</label>
    <button type="button" disabled={busy||!draft||!externalFile||!externalAccepted} onClick={()=>void sendExternal()} className="rounded-lg border px-4 py-2 disabled:opacity-50">Cargar y comprobar PDF firmado</button>
