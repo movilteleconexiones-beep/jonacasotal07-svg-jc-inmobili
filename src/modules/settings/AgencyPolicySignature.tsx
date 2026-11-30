@@ -11,6 +11,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
  const [list,setList]=useState<Reviewed[]>([]),[doc,setDoc]=useState<Document|null>(null),[accepted,setAccepted]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[code,setCode]=useState(''),[factor,setFactor]=useState(''),[factors,setFactors]=useState<{id:string;friendly_name?:string}[]>([]);
  const [url,setUrl]=useState('');
+ const [externalHash,setExternalHash]=useState<string|null>(null);
  const [intakeNotice,setIntakeNotice]=useState('');
  const [externalFile,setExternalFile]=useState<File|null>(null);
  const [externalAccepted,setExternalAccepted]=useState(false);
@@ -29,9 +30,12 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   catch(e){setMessage(e instanceof Error?e.message:'Error de revisión.');}finally{setBusy(false);}
  }
  async function open(id:string){
-  if(busy)return;setBusy(true);setAccepted(false);setCode('');setDoc(null);setUrl('');setMessage('');
+  if(busy)return;setBusy(true);setAccepted(false);setCode('');setDoc(null);setExternalHash(null);setUrl('');setMessage('');
   try{const {data,error}=await supabase.rpc('get_agency_policy_for_signature',{target_org:organizationId,target_document:id});
    if(error||data?.length!==1)throw Error('Documento no disponible para tu firma.');
+   const {data:hash,error:hashError}=await supabase.rpc('agency_policy_external_hash',{target_org:organizationId,target_document:id});
+   if(hashError)throw Error('No se pudo verificar el método de aprobación.');
+   setExternalHash(typeof hash==='string'?hash:null);
    const {data:mfa,error:mfaError}=await supabase.auth.mfa.listFactors();
    if(mfaError)throw Error('No fue posible verificar tus factores de autenticación.');
    const verified=mfa.totp.filter(f=>f.status==='verified');
@@ -45,9 +49,10 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    const {error:mfaError}=await supabase.auth.mfa.challengeAndVerify({factorId:factor,code});
    setCode('');
    if(mfaError)throw Error('Código de autenticación inválido o vencido.');
-   const {data,error}=await supabase.rpc('sign_and_publish_agency_policy',{target_org:organizationId,target_document:doc.document_id,expected_sha:doc.document_sha256,accepted:true});
+   const args={target_org:organizationId,target_document:doc.document_id,expected_sha:doc.document_sha256,accepted:true};
+   const {data,error}=externalHash?await supabase.rpc('publish_reviewed_external_agency_policy',{...args,expected_pdf_sha:externalHash}):await supabase.rpc('sign_and_publish_agency_policy',args);
    if(error||typeof data!=='string'||!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/agency-policy-public\/[0-9a-f-]+$/.test(data))throw Error('Firma/publicación no completada. Verifica la revisión, representación y habilitación.');
-   setUrl(data);setAccepted(false);setMessage('Documento firmado y publicado.');
+   setUrl(data);setAccepted(false);setMessage(externalHash?'Texto de política externa revisada publicado. El PDF firmado permanece privado.':'Documento firmado y publicado.');
   }catch(e){setMessage(e instanceof Error?e.message:'No se completó la operación.');}finally{setBusy(false);}
  }
  async function sendExternal(){
@@ -98,12 +103,12 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   {list.length===0?<p className="text-sm">No tienes documentos revisados disponibles para firma.</p>:list.map(item=><div key={item.document_id} className="flex flex-wrap gap-2 items-center"><span>{item.template_version}</span><button type="button" disabled={busy} onClick={()=>void open(item.document_id)} className="underline">Revisar documento</button>{item.published_url&&<span>Publicado</span>}</div>)}
   {doc&&<div className="space-y-3">
    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border p-3">{doc.document_text}</pre>
-   <p className="break-all text-xs">SHA-256: {doc.document_sha256}</p>
-   <label className="flex items-start gap-2"><input type="checkbox" checked={accepted} disabled={busy} onChange={e=>setAccepted(e.target.checked)}/>He leído el documento exacto y, como representante autorizado, acepto su contenido y autorizo su publicación mediante firma electrónica.</label>
+   <p className="break-all text-xs">SHA-256: {doc.document_sha256}</p>{externalHash&&<p className="break-all text-xs">SHA-256 del PDF constatado por el revisor: {externalHash}</p>}
+   <label className="flex items-start gap-2"><input type="checkbox" checked={accepted} disabled={busy} onChange={e=>setAccepted(e.target.checked)}/>{externalHash?'Confirmo que este texto público coincide con mi política firmada externamente y autorizo su publicación sin exponer el PDF privado.':'He leído el documento exacto y, como representante autorizado, acepto su contenido y autorizo su publicación mediante firma electrónica.'}</label>
    {factors.length===0?<PolicyMfaEnrollment onEnabled={()=>{setAccepted(false);void open(doc.document_id);}}/>:<>
    <label className="block text-sm">Autenticador<select value={factor} disabled={busy} onChange={e=>setFactor(e.target.value)} className="block rounded border p-2">{factors.map((f,i)=><option key={f.id} value={f.id}>{f.friendly_name||'Autenticador '+(i+1)}</option>)}</select></label>
    <label className="block text-sm">Código de seis dígitos<input inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} className="block rounded border p-2"/></label>
-   <button type="button" disabled={busy||!accepted||!/^\d{6}$/.test(code)} onClick={()=>void sign()} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Firmar y publicar</button></>}
+   <button type="button" disabled={busy||!accepted||!/^\d{6}$/.test(code)} onClick={()=>void sign()} className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50">{externalHash?'Autorizar publicación del PDF revisado':'Firmar y publicar'}</button></>}
   </div>}
   {message&&<p role="status" className="text-sm">{message}</p>}
   {url&&<a href={url} target="_blank" rel="noopener noreferrer" className="underline">Consultar política publicada</a>}

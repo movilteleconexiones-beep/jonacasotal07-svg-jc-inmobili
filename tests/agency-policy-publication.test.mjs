@@ -83,3 +83,17 @@ test('external review files are accessible only to an independent platform revie
  assert.match(ui,/crypto\.subtle\.digest\('SHA-256'/);
  assert.doesNotMatch(ui,/createSignedUrl|getPublicUrl|<iframe/);
 });
+
+test('external approval and publication are separate, explicit and never expose original PDF',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_external_publication.sql');
+ assert.match(sql,/agency_policy_publication_one_method/);
+ assert.match(sql,/public\.review_agency_policy_for_signature/);
+ assert.match(sql,/agency_policy_external_no_internal_signature/);
+ assert.match(sql,/reviewer_attested_pdf_sha256/);
+ assert.match(sql,/auth\.mfa_amr_claims/);
+ assert.match(sql,/rep\.user_id=actor AND rep\.revoked_at IS NULL/);
+ assert.match(sql,/x\.pdf_sha256 IS DISTINCT FROM expected_pdf_sha/);
+ assert.match(sql,/e\.id IS NOT NULL OR x\.id IS NOT NULL/);
+ assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/publish_reviewed_external_agency_policy/);
+ assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/review_agency_external_pdf/);
+});
