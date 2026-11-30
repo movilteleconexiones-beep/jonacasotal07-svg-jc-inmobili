@@ -102,6 +102,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
     id=row.upload_id;
     path=row.storage_path;setPendingUpload({id:row.upload_id,draft,file:externalFile,path});
    }
+   if(!id||!path)throw Error('No se obtuvo una reserva válida.');
    const {data,error}=await supabase.rpc('confirm_agency_policy_pdf',{target_org:organizationId,target_upload:id});
    if(error||data!==id)throw Error('Carga pendiente de confirmar. Reintenta con el mismo archivo.');
    const {data:stored,error:downloadError}=await supabase.storage.from('jco-policy-evidence-private').download(path);
