@@ -18,8 +18,10 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
  const [intakeNotice,setIntakeNotice]=useState('');
  const [externalFile,setExternalFile]=useState<File|null>(null);
  const [externalAccepted,setExternalAccepted]=useState(false);
- const [pendingUpload,setPendingUpload]=useState<{id:string;draft:string;file:File}|null>(null);
- useEffect(()=>{setExternalAccepted(false);setExternalFile(null);setPendingUpload(null);setSelfAuthority(false);setSelfAccepted(false);setSelfOpen(false);setCode('');},[draft]);
+ const [externalOpen,setExternalOpen]=useState(false),[externalAuthority,setExternalAuthority]=useState(false),[externalPublish,setExternalPublish]=useState(false);
+ const [received,setReceived]=useState<{id:string;sha:string;draft:string}|null>(null);
+ const [pendingUpload,setPendingUpload]=useState<{id:string;draft:string;file:File;path:string}|null>(null);
+ useEffect(()=>{setExternalAccepted(false);setExternalFile(null);setPendingUpload(null);setReceived(null);setExternalOpen(false);setExternalAuthority(false);setExternalPublish(false);setSelfAuthority(false);setSelfAccepted(false);setSelfOpen(false);setCode('');},[draft]);
  useEffect(()=>{
   if(!owner)return;
   let live=true;
@@ -28,7 +30,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
  },[organizationId,owner]);
  if(!owner)return <p className="text-sm">La presentación y firma corresponden al titular autorizado.</p>;
  async function beginSelf(){
-  if(busy||!draft)return;setBusy(true);setMessage('');setCode('');setDoc(null);setSelfAuthority(false);setSelfAccepted(false);
+  if(busy||!draft)return;setBusy(true);setMessage('');setCode('');setDoc(null);setExternalOpen(false);setSelfAuthority(false);setSelfAccepted(false);
   try{const {data,error}=await supabase.auth.mfa.listFactors();if(error)throw Error('No se pudo consultar el autenticador.');const verified=data.totp.filter(f=>f.status==='verified');setFactors(verified);setFactor(verified[0]?.id||'');setSelfOpen(true);}
   catch(e){setMessage(e instanceof Error?e.message:'No disponible.');}finally{setBusy(false);}
  }
@@ -77,6 +79,7 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
    const errorText=await validateSignedLeasePdf(externalFile);
    if(errorText)throw Error(errorText);
    let id=pendingUpload?.draft===draft&&pendingUpload.file===externalFile?pendingUpload.id:null;
+   let path=id?pendingUpload!.path:'';
    if(!id){
     const {data:request,error:requestError}=await supabase.rpc('submit_agency_policy_draft',{target_org:organizationId,draft_text:draft});
     if(requestError||!request)throw Error('No se pudo registrar el borrador.');
@@ -87,13 +90,36 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
     const {error:uploadError}=await supabase.storage.from('jco-policy-evidence-private').upload(row.storage_path,externalFile,{contentType:'application/pdf',upsert:false});
     if(uploadError)throw Error('No se pudo confirmar la carga del PDF. No se ha aprobado ningún documento.');
     id=row.upload_id;
-    setPendingUpload({id:row.upload_id,draft,file:externalFile});
+    path=row.storage_path;setPendingUpload({id:row.upload_id,draft,file:externalFile,path});
    }
    const {data,error}=await supabase.rpc('confirm_agency_policy_pdf',{target_org:organizationId,target_upload:id});
    if(error||data!==id)throw Error('Carga pendiente de confirmar. Reintenta con el mismo archivo.');
+   const {data:stored,error:downloadError}=await supabase.storage.from('jco-policy-evidence-private').download(path);
+   if(downloadError||!stored||stored.size!==externalFile.size||await stored.slice(0,5).text()!=='%PDF-')throw Error('No se pudo comprobar el PDF almacenado.');
+   const digest=async (blob:Blob)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))).map(b=>b.toString(16).padStart(2,'0')).join('');
+   const sha=await digest(stored);
+   if(sha!==await digest(externalFile))throw Error('El archivo almacenado no coincide.');
+   setReceived({id,sha,draft});setExternalAuthority(false);setExternalPublish(false);
    setExternalAccepted(false);setExternalFile(null);setPendingUpload(null);
-   setMessage('PDF recibido y almacenado de forma privada. No está aprobado ni publicado. Referencia: '+id);
+   setMessage('PDF recibido y comprobado byte a byte mediante SHA-256. Falta tu declaración y autorización.');
   }catch(e){setMessage(e instanceof Error?e.message:'No fue posible enviar el documento.');}finally{setBusy(false);}
+ }
+ async function beginExternal(){
+  if(busy||!received||received.draft!==draft)return;
+  setBusy(true);setCode('');setMessage('');setSelfOpen(false);setDoc(null);setExternalAuthority(false);setExternalPublish(false);
+  try{const {data,error}=await supabase.auth.mfa.listFactors();if(error)throw Error('No se pudo consultar el autenticador.');const verified=data.totp.filter(f=>f.status==='verified');setFactors(verified);setFactor(verified[0]?.id||'');setExternalOpen(true);}
+  catch(e){setMessage(e instanceof Error?e.message:'No disponible.');}finally{setBusy(false);}
+ }
+ async function adoptExternal(){
+  if(busy||!received||received.draft!==draft||!externalAuthority||!externalPublish||!factor||!/^\d{6}$/.test(code))return;
+  setBusy(true);setMessage('');
+  try{
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(selfText)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+   const {error:mfaError}=await supabase.auth.mfa.challengeAndVerify({factorId:factor,code});setCode('');if(mfaError)throw Error('Código inválido.');
+   const {data,error}=await supabase.rpc('adopt_and_publish_own_external_policy',{target_org:organizationId,draft_text:draft,expected_sha:hash,target_upload:received.id,pdf_sha:received.sha,authority_declared:true,accepted:true,external_signed_declared:true});
+   if(error||typeof data!=='string'||!/^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/agency-policy-public\/[0-9a-f-]+$/.test(data))throw Error('No se pudo publicar y habilitar.');
+   setUrl(data);setExternalOpen(false);setReceived(null);setMessage('Política publicada y consignaciones habilitadas. El original firmado permanece privado.');
+  }catch(e){setMessage(e instanceof Error?e.message:'No se completó la autorización.');}finally{setBusy(false);}
  }
  async function setIntake(enabled:boolean){
   if(busy||!owner)return;
@@ -120,10 +146,20 @@ export function AgencyPolicySignature({organizationId,draft}:{organizationId:str
   </div>}
   <div className="space-y-2 rounded-lg border p-3">
    <h4 className="font-semibold">Subir documento firmado externamente</h4>
-   <p className="text-sm">Adjunta únicamente el documento final firmado por el responsable. La carga queda privada y no habilita consignaciones. La autogestión de la aprobación de PDF externo todavía está pendiente de validación técnica.</p>
-   <label className="block text-sm">Seleccionar PDF firmado<input type="file" accept=".pdf,application/pdf" disabled={busy||!draft} onChange={e=>{setExternalFile(e.currentTarget.files?.[0]||null);setExternalAccepted(false);setPendingUpload(null);}} className="block w-full rounded border p-2"/></label>
-   <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={externalAccepted} disabled={busy||!externalFile||!draft} onChange={e=>setExternalAccepted(e.target.checked)}/>Confirmo que presento el documento final firmado para su revisión y que tengo autorización para hacerlo.</label>
-   <button type="button" disabled={busy||!draft||!externalFile||!externalAccepted} onClick={()=>void sendExternal()} className="rounded-lg border px-4 py-2 disabled:opacity-50">Enviar PDF firmado a revisión</button>
+   <p className="text-sm">Adjunta únicamente el documento final firmado por el responsable. La carga queda privada y no habilita consignaciones. Podrás autorizar la publicación sin revisión de Administración central. El sistema comprueba archivo e integridad; tú declaras la autenticidad de la firma y la coincidencia del texto.</p>
+   <label className="block text-sm">Seleccionar PDF firmado<input type="file" accept=".pdf,application/pdf" disabled={busy||!draft} onChange={e=>{setExternalFile(e.currentTarget.files?.[0]||null);setExternalAccepted(false);setPendingUpload(null);setReceived(null);setExternalOpen(false);}} className="block w-full rounded border p-2"/></label>
+   <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={externalAccepted} disabled={busy||!externalFile||!draft} onChange={e=>setExternalAccepted(e.target.checked)}/>Confirmo que adjunto mi documento final firmado y tengo autorización para hacerlo.</label>
+   <button type="button" disabled={busy||!draft||!externalFile||!externalAccepted} onClick={()=>void sendExternal()} className="rounded-lg border px-4 py-2 disabled:opacity-50">Cargar y comprobar PDF firmado</button>
+   {received&&<button type="button" disabled={busy} onClick={()=>void beginExternal()} className="rounded border px-3 py-2">Revisar texto y autorizar publicación</button>}
+   {externalOpen&&received&&<div className="space-y-3 rounded border p-3">
+    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded border p-3">{selfText}</pre><p className="break-all text-xs">SHA-256 del PDF comprobado: {received.sha}</p>
+    <label className="flex gap-2 text-sm"><input type="checkbox" checked={externalAuthority} disabled={busy} onChange={e=>setExternalAuthority(e.target.checked)}/>Declaro que soy representante autorizado y que el PDF contiene mi política auténticamente firmada, coincidente con este texto.</label>
+    <label className="flex gap-2 text-sm"><input type="checkbox" checked={externalPublish} disabled={busy} onChange={e=>setExternalPublish(e.target.checked)}/>Adopto el texto exacto y autorizo su publicación y la recepción pública. El PDF original quedará privado.</label>
+    {factors.length===0?<PolicyMfaEnrollment onEnabled={()=>void beginExternal()}/>:<>
+    <label className="block text-sm">Autenticador<select value={factor} disabled={busy} onChange={e=>setFactor(e.target.value)} className="block rounded border p-2">{factors.map((f,i)=><option key={f.id} value={f.id}>{f.friendly_name||'Autenticador '+(i+1)}</option>)}</select></label>
+    <label className="block text-sm">Código de seis dígitos<input value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={busy} onChange={e=>setCode(e.target.value.replace(/\D/g,''))} className="block rounded border p-2"/></label>
+    <button type="button" disabled={busy||!externalAuthority||!externalPublish||!/^\d{6}$/.test(code)} onClick={()=>void adoptExternal()} className="rounded bg-slate-900 text-white px-4 py-2 disabled:opacity-50">Publicar y habilitar recepción</button></>}
+   </div>}
   </div>
   {list.length===0?<p className="text-sm">No tienes documentos revisados disponibles para firma.</p>:list.map(item=><div key={item.document_id} className="flex flex-wrap gap-2 items-center"><span>{item.template_version}</span><button type="button" disabled={busy} onClick={()=>void open(item.document_id)} className="underline">Revisar documento</button>{item.published_url&&<span>Publicado</span>}</div>)}
   {doc&&<div className="space-y-3">

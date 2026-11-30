@@ -45,7 +45,7 @@ test('external signed PDF is quarantined and never automatically approved',()=>{
  assert.doesNotMatch(sql,/INSERT INTO private\.consignment_policy_approvals|UPDATE private\.property_intake_sites|FOR (SELECT|UPDATE|DELETE|ALL) TO authenticated/);
  const ui=read('src/modules/settings/AgencyPolicySignature.tsx');
  assert.match(ui,/validateSignedLeasePdf\(externalFile\)/);
- assert.match(ui,/Enviar PDF firmado a revisión/);
+ assert.match(ui,/Cargar y comprobar PDF firmado/);
  assert.match(ui,/upsert:false/);
 });
 
@@ -109,4 +109,10 @@ test('owner self adoption replaces central approval and enables intake atomicall
  assert.match(sql,/REVOKE EXECUTE ON FUNCTION public\.review_agency_policy_for_signature/);
  assert.doesNotMatch(read('src/modules/platform/SuperAdminModule.tsx'),/<AgencyPolicyReview/);
  assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/Firmar, publicar y habilitar/);
+});
+
+test('external self-service uses owner scoped immutable receipt and explicit attestation, not central review',()=>{
+ const sql=read('docs/ops/pending-sql/agency_policy_owner_external.sql');
+ assert.match(sql,/OWNER_ATTESTED/);assert.match(sql,/u.actor_user_id=auth.uid\(\)/);assert.match(sql,/external_signed_declared IS DISTINCT FROM true/);assert.match(sql,/public\.set_agency_public_intake\(target_org,true\)/);
+ const ui=read('src/modules/settings/AgencyPolicySignature.tsx');assert.match(ui,/sha!==await digest\(externalFile\)/);assert.match(ui,/adopt_and_publish_own_external_policy/);
 });
