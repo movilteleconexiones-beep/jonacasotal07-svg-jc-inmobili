@@ -27,7 +27,7 @@ import { usePublicTenantCatalog } from './core/use-public-tenant-catalog';
 import { safeBrandUrl, safeTenantColor, TENANT_DEFAULT_PRIMARY } from './core/tenant-palette';
 import { shouldOpenAgencyWorkspace } from './core/agency-workspace-entry';
 import { privateEntryRecovery } from './core/private-entry-recovery';
-import { isPublicStorefrontPath, isPrincipalHomepage, canonicalPublicAlias, resolvePublicTenantSlug, tenantPublicPath } from './core/public-tenant-route';
+import { isPublicStorefrontPath, isPrincipalHomepage, canonicalPublicAlias, resolvePublicTenantSlug, tenantPublicPath, PRINCIPAL_PUBLIC_TENANT_SLUG } from './core/public-tenant-route';
 import { tenantPrivatePath, canonicalPrivateAlias, isPrivateWorkspacePath } from './core/tenant-links';
 import { getCountryOption } from './core/countries';
 import { agencyHeroCopy, AGENCY_SERVICE_PROMPT } from './core/public-agency-content';
@@ -92,6 +92,7 @@ export default function App() {
     if (legacyPublicAlias && !isSuperAdminRoute) window.location.replace(legacyPublicAlias + window.location.hash);
   }, [legacyPublicAlias, isSuperAdminRoute]);
   const publicPortalMembership = memberships.find(m => m.organization.slug === tenantSlug);
+  const showCentralAdministration = Boolean(user && isPlatformAdmin && tenantSlug === PRINCIPAL_PUBLIC_TENANT_SLUG);
   const showPlatformInformation = !tenantSlug || principalHomepage;
   const publicCatalog = usePublicTenantCatalog(tenantSlug);
   const viewingAnotherAgency = Boolean(activeMembership?.organization.slug && tenantSlug && tenantSlug !== activeMembership.organization.slug);
@@ -486,13 +487,12 @@ export default function App() {
 
   return (
     <div id="inicio" className="min-h-screen flex flex-col bg-[#F6F6F4] text-slate-900" data-tenant-theme={publicTheme ? tenantSlug : undefined} style={{ '--tenant-primary': tenantPrimary, backgroundColor:publicTheme ? tenantSecondary : undefined } as React.CSSProperties}>
-      {/* 2. TOP BAR CONTRACT: Strictly 1 row, 3 zones (Brand Wordmark — 5 Nav Links — Primary Actions) */}
+      {/* Mandatory public storefront menu: same order on desktop and mobile. */}
       <header className="sticky top-0 z-40 bg-[#F6F6F4]/95 backdrop-blur-md border-b border-stone-200/90" style={publicTheme ? {backgroundColor:tenantSecondary,borderBottomColor:tenantPrimary}:undefined}>
-        <div className="mx-auto flex min-h-16 max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-2 lg:flex-nowrap lg:px-6">
-          {/* Zone 1: Single text element wordmark */}
+        <div className="mx-auto grid min-h-16 max-w-[1800px] grid-cols-1 gap-3 px-4 py-2 2xl:grid-cols-[minmax(0,1fr)_auto_auto] 2xl:items-center 2xl:px-6">
           <a
             href="#inicio"
-            className="flex min-w-0 max-w-full items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl lg:max-w-[34%] xl:max-w-[38%]"
+            className="flex min-w-0 max-w-full items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-900 sm:text-xl 2xl:max-w-full"
             title={publicCompanyName}
           >
             {publicCatalog.brand?.logoUrl && safeBrandUrl(publicCatalog.brand.logoUrl) && (
@@ -502,45 +502,14 @@ export default function App() {
             <span className="min-w-0 truncate" style={publicTheme?{color:tenantPrimary}:undefined}>{publicCatalog.brand ? publicCompanyName : softwareBrand}</span>
           </a>
 
-          {/* Zone 2: 5 clean text navigation links */}
-          <nav
-            aria-label="Navegación principal"
-            className="hidden min-w-0 items-center gap-4 text-sm font-medium text-slate-700 xl:flex 2xl:gap-7"
-          >
-            {(!tenantSlug || page.showCatalog) && <a
-              href="#catalogo"
-              className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              Catálogo
-            </a>}
-            {(!tenantSlug || page.showServices) && <a
-              href="#servicios"
-              className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              Servicios
-            </a>}
-            {(!tenantSlug || page.showCalculator) && <a
-              href="#calculadora"
-              className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              Calculadora
-            </a>}
-            {showPlatformInformation && <a
-              href="#inmobilearning"
-              className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              Academia Inmobiliaria
-            </a>}
-            {(!tenantSlug || page.showContact) && <a
-              href="#contacto"
-              className="hover:text-slate-950 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              Contacto
-            </a>}
-          </nav>
 
-          {/* Zone 3: 2 primary actions */}
-          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end sm:shrink-0">
+          <nav aria-label="Navegación principal" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-slate-700">
+            <a href="#catalogo" className="whitespace-nowrap hover:underline underline-offset-4">Catálogo</a>
+            <a href="#servicios" className="whitespace-nowrap hover:underline underline-offset-4">Servicios</a>
+            <a href="#calculadora" className="whitespace-nowrap hover:underline underline-offset-4">Calculadora</a>
+            <a href="#contacto" className="whitespace-nowrap hover:underline underline-offset-4">Contacto</a>
+          </nav>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 2xl:justify-end">
             <button
               type="button"
               onClick={() => setIsPortfolioDrawerOpen(true)}
@@ -559,30 +528,21 @@ export default function App() {
               <a href={tenantPrivatePath(tenantSlug)}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
                 aria-label={user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Abrir mi portal privado' : 'Abrir panel de esta inmobiliaria') : 'Acceso a esta inmobiliaria'}>
-                {user ? (publicPortalMembership?.roles.length===1 && publicPortalMembership.roles[0]?.key==='CLIENT' ? 'Mi portal' : 'Panel') : 'Acceso'}
+                {user ? 'Panel' : 'Acceso'}
               </a>
             )}
-            {viewingAnotherAgency && (
-              <a href={tenantPublicPath(activeMembership?.organization.slug || '')}
-                className="rounded-lg border border-[var(--tenant-primary)] px-3 py-2 text-xs font-semibold text-[var(--tenant-primary)]"
-                title="Abrir el portal público de la inmobiliaria seleccionada en tu sesión">
-                Mi inmobiliaria
-              </a>
-            )}
-            {user && isPlatformAdmin && (
-              <a href="/super-admin" className="rounded-lg border border-slate-900 px-3 py-2 text-xs font-semibold text-slate-900">Administración central</a>
+
+            {tenantSlug && user && !publicPortalMembership && <button type="button" disabled title="No tienes acceso a esta inmobiliaria" aria-label="Panel privado no autorizado" className="px-4 py-2 text-xs font-semibold text-slate-600 border border-stone-300 rounded-lg whitespace-nowrap">Panel</button>}
+            {showCentralAdministration && (
+              <a href="/super-admin" className="rounded-lg border border-slate-900 px-3 py-2 text-xs font-semibold text-slate-900 whitespace-nowrap">Administración central</a>
             )}
             {(user || !tenantSlug) && <AuthAccessButton showIdentity={false} />}
           </div>
         </div>
-        <nav aria-label="Navegación móvil" className="flex gap-5 overflow-x-auto border-t border-stone-200 px-4 py-2 text-sm font-medium text-slate-700 xl:hidden">
-          {(!tenantSlug || page.showCatalog) && <a href="#catalogo" className="whitespace-nowrap">Catálogo</a>}
-          {(!tenantSlug || page.showServices) && <a href="#servicios" className="whitespace-nowrap">Servicios</a>}
-          {(!tenantSlug || page.showCalculator) && <a href="#calculadora" className="whitespace-nowrap">Calculadora</a>}
-          {(!tenantSlug || page.showContact) && <a href="#contacto" className="whitespace-nowrap">Contacto</a>}
-          {showPlatformInformation && <a href="#inmobilearning" className="whitespace-nowrap">Academia</a>}
-        </nav>
       </header>
+      {viewingAnotherAgency && <div className="px-4 py-2 text-right text-xs">
+        <a href={tenantPublicPath(activeMembership?.organization.slug || '')} className="underline" title="Abrir el portal público de la inmobiliaria seleccionada en tu sesión">Volver a mi inmobiliaria</a>
+      </div>}
 
       <main className="flex-1">
         {/* HERO SECTION: Single dominant 16:9 architectural focal carrier */}
@@ -1145,7 +1105,7 @@ export default function App() {
         )}
 
         {/* SECTION 3: INTERACTIVE PATRIMONIAL & RENTAL ADMINISTRATION SIMULATOR */}
-        {(!tenantSlug || page.showCalculator) && <PatrimonialSimulator branding={branding} allowInquiry={!tenantSlug || page.showContact} onRequestDiagnostic={handleRequestDiagnosticFromSimulator} />}
+        {(!tenantSlug || page.showCalculator) && <PatrimonialSimulator branding={branding} allowInquiry={!tenantSlug || page.showContact} key={tenantSlug || "public"} properties={publicCatalog.properties} catalogComplete={publicCatalog.complete && !publicCatalog.error} onRequestDiagnostic={handleRequestDiagnosticFromSimulator} />}
 
         {/* SECTION 4: JCO INMOBILEARNING (EXCLUSIVE REAL ESTATE ACADEMY) */}
         {showPlatformInformation && <section id="inmobilearning" className="py-20 border-t border-stone-200/90 bg-[var(--tenant-primary)] text-white">

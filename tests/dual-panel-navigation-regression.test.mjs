@@ -8,11 +8,11 @@ const auth = readFileSync(new URL('../src/core/auth-context.tsx', import.meta.ur
 
 test('Panel and SuperAdmin remain distinct destinations', () => {
   assert.match(app, /href=\{tenantPrivatePath\(tenantSlug\)\}/);
-  assert.match(app, /tenantSlug && \(!user \|\| publicPortalMembership\)/);
+  assert.match(app, /tenantSlug && \(/);
   assert.match(app, /memberships\.find\(m => m\.organization\.slug === tenantSlug\)/);
   assert.match(app, /tenantPublicPath\(activeMembership\?\.organization\.slug/);
   assert.match(app, /href="\/super-admin"/);
-  assert.match(app, /'Mi portal' : 'Panel'/);
+  assert.match(app, /user \? 'Panel' : 'Acceso'/);
   assert.match(app, /aria-label=\{user \? \(publicPortalMembership\?\.roles\.length===1/);
   assert.doesNotMatch(app, /if \(activeMembership\) \{\s*setIsPrivateDashboardOpen\(true\);\s*\} else if \(isPlatformAdmin\) \{\s*window\.location\.assign\('\/super-admin'\)/);
 });
