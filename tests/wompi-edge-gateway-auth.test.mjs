@@ -10,7 +10,22 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 test('billing Edge gateway admits signed Wompi webhooks without an account JWT', () => {
   const config = read('supabase/config.toml');
   assert.match(config, /^\[functions\.billing\]\s*\nverify_jwt\s*=\s*false\s*$/m);
-  assert.equal((config.match(/verify_jwt\s*=\s*false\s*$/gm) ?? []).length, 1);
+  // Exact allowlist: billing remains protected by its handler; the only
+  // additional public gateway is the read-only published-policy endpoint.
+  // Reject any unexpected or duplicate public section, not just the count.
+  const publicSections = [];
+  let section = '';
+  for (const line of config.split(/\r?\n/)) {
+    const header = line.match(/^\s*\[([^\]]+)\]\s*(?:#.*)?$/);
+    if (header) section = header[1];
+    if (/^\s*verify_jwt\s*=\s*false\s*(?:#.*)?$/.test(line)) publicSections.push(section);
+  }
+  assert.deepEqual(publicSections.sort(), ['functions.agency-policy-public','functions.billing']);
+  const policy = read('supabase/functions/agency-policy-public/index.ts');
+  assert.match(policy, /req\.method!=='GET'&&req\.method!=='HEAD'/);
+  assert.match(policy, /read_published_agency_policy/);
+  assert.match(policy, /digest!==row\.document_sha256/);
+  assert.doesNotMatch(policy, /SERVICE_ROLE|\.insert\(|\.update\(|\.delete\(/);
   assert.doesNotMatch(config, /WOMPI_(?:EVENTS|INTEGRITY)_SECRET\s*=/);
 });
 
