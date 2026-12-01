@@ -21,7 +21,7 @@ function EnrollmentForm({userId,onEnabled}:{userId:string;onEnabled:()=>void}){
   if(existingError)throw Error('No fue posible consultar tus autenticadores.');
   if(existing.totp.some(f=>f.status==='verified')){if(live.current)onEnabled();return;}
   // No secret is sent to third parties, persisted in browser storage or logged.
-  const {data,error}=await supabase.auth.mfa.enroll({factorType:'totp',friendlyName:'INMOJCO '+new Date().toISOString()});
+  const {data,error}=await supabase.auth.mfa.enroll({factorType:'totp',issuer:'Sistema Inmobiliario JCO',friendlyName:'INMOJCO '+new Date().toISOString()});
   if(error||!data)throw Error('No fue posible crear el autenticador. Si hay un registro incompleto, solicita soporte para recuperarlo.');
   await currentUser();
   if(!live.current)return;
@@ -48,7 +48,7 @@ function EnrollmentForm({userId,onEnabled}:{userId:string;onEnabled:()=>void}){
   if(live.current){setPending(null);setCode('');}
  });}
  return <div className="space-y-3 rounded-lg border p-3">
- <h4 className="font-semibold">Configurar autenticador de seguridad</h4><p className="text-sm">Este autenticador protege tu cuenta y las firmas. No compartas el QR, la clave ni los códigos. Al verificarlo, Supabase cerrará las demás sesiones de tu cuenta.</p>
+ <h4 className="font-semibold">Configurar autenticador de seguridad</h4><p className="text-sm">Escanea el QR desde Google Authenticator, Microsoft Authenticator u otra aplicación TOTP, no desde la cámara normal. Este autenticador protege tu cuenta y las firmas. No compartas el QR, la clave ni los códigos. Al verificarlo, Supabase cerrará las demás sesiones de tu cuenta.</p>
  {!pending?<button type="button" disabled={busy} onClick={start} className="rounded border px-3 py-2">Configurar autenticador</button>:<>
  <img src={pending.qr} alt="QR privado para tu aplicación autenticadora" className="h-48 w-48 bg-white"/>
  <details><summary className="text-sm">Ingresar clave manualmente en mi aplicación</summary><p className="break-all font-mono text-sm">{pending.secret}</p></details>
