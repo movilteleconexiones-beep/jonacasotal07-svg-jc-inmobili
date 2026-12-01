@@ -478,6 +478,8 @@ jobs:
           psql -At -v ON_ERROR_STOP=1 -h localhost -U postgres -d "$db" -c "SELECT status FROM public.organizations WHERE id='$alpha'" | grep -qx SUSPENDED
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d "$db" -f "$gate"
 
+      - name: First buyer registration and URL safeguards
+        run: node --test tests/agency-first-registration.test.mjs
       - name: TypeScript validation
         run: npm run lint
       - name: Canonical INMOJCO WWW search metadata and private noindex policy

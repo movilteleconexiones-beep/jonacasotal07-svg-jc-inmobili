@@ -36,6 +36,7 @@ interface AuthContextValue {
     email: string,
     password: string,
     fullName: string,
+    agencyName?: string,
   ) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
   createOrganization: (name: string, slug: string, countryCode?: string) => Promise<{ error?: string; organizationId?: string }>;
@@ -156,7 +157,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { data: admin, error: adminError } = await supabase.from('platform_admins').select('user_id,admin_level,active').eq('user_id', userId).eq('active',true).in('admin_level',['SUPER_ADMIN','PLATFORM_OWNER']).maybeSingle();
     setIsPlatformAdmin(!adminError && admin?.user_id === userId);
     if (adminError) console.warn('Unable to verify platform administrator', adminError.message);
-    const nextMemberships = await loadMemberships(userId);
+    let nextMemberships = await loadMemberships(userId);
+    // Registration metadata is merely a user-entered label, never a role or payment grant.
+    // Claim invitations first and never provision from an explicitly scoped foreign URL.
+    const registrationPath = () => ['/','/acceso','/acceso/','/app','/app/'].includes(window.location.pathname)
+      && !new URLSearchParams(window.location.search).has('inmobiliaria')
+      && !new URLSearchParams(window.location.search).has('billing');
+    if (!adminError && !admin && nextMemberships.length === 0 && registrationPath()) {
+      const { data: verified, error: verifyError } = await supabase.auth.getUser();
+      const label = verified.user?.user_metadata?.jco_registration_agency_name;
+      if (!verifyError && verified.user?.id === userId && typeof label === 'string' && label.trim().length >= 2 && label.trim().length <= 160) {
+        const { data: result, error: provisionError } = await supabase.rpc('register_my_first_agency', { agency_name: label.trim() });
+        const { data: current } = await supabase.auth.getSession();
+        if (current.session?.user.id !== userId) return;
+        if (!provisionError && typeof result?.slug === 'string') {
+          nextMemberships = await loadMemberships(userId);
+          if (nextMemberships.some(m => m.organization.id === result.organization_id && m.organization.slug === result.slug) && registrationPath()) {
+            window.location.replace(tenantPrivatePath(result.slug));
+            return;
+          }
+        } else if (provisionError) {
+          console.warn('Unable to prepare agency registration', provisionError.code);
+        }
+      }
+    }
     const requestedSlug = requestedPrivateTenantSlug(window.location.pathname, window.location.search);
     const requestedMembership = requestedSlug === null
       ? null : nextMemberships.find(m => m.organization.slug === requestedSlug);
@@ -236,17 +260,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return error ? { error: error.message } : {};
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
+  const signUp = useCallback(async (email: string, password: string, fullName: string, agencyName?: string) => {
     const emailRedirectTo =
       typeof window !== 'undefined'
-        ? `${window.location.origin}/`
+        ? `${window.location.origin}${agencyName ? '/acceso' : '/'}`
         : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: fullName.trim() },
+        data: { full_name: fullName.trim(), ...(agencyName ? { jco_registration_agency_name: agencyName.trim() } : {}) },
         emailRedirectTo,
       },
     });
