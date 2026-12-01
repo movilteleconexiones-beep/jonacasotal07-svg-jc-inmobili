@@ -1,0 +1,39 @@
+name: Agency policy release HTTP smoke
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/agency-policy-http-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public policy endpoint and fail-closed behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() {
+            local method="$1" url="$2" expected="$3"
+            local code
+            code="$(curl --silent --show-error --max-time 20 --retry 2 --retry-delay 2 -X "$method" -D /tmp/agency-policy-headers -o /tmp/agency-policy-body -w '%{http_code}' "$url")"
+            test "$code" = "$expected" || { echo "Unexpected HTTP $code for $method $url (expected $expected)"; exit 1; }
+            grep -qi '^content-type: text/plain' /tmp/agency-policy-headers
+            grep -qi '^cache-control: no-store' /tmp/agency-policy-headers
+            grep -qi '^x-content-type-options: nosniff' /tmp/agency-policy-headers
+            grep -qi '^content-security-policy:.*frame-ancestors' /tmp/agency-policy-headers
+            echo "PASS $method $url HTTP $code"
+          }
+          prod=https://cuitgyqrjibgwuniapmk.supabase.co/functions/v1/agency-policy-public
+          qa=https://zjgstfgiirgjssnihaam.supabase.co/functions/v1/agency-policy-public
+          missing=00000000-0000-0000-0000-000000000000
+          check GET "$prod/$missing" 404
+          check POST "$prod/$missing" 405
+          check GET "$qa/3da71b90-e099-4882-ba8c-bd5e68fbbc14" 404
+          check GET "$qa/461d7e0f-eaa6-4174-bee0-7fe64a27247d" 404
+          code="$(curl -sS --max-time 20 --retry 2 -o /tmp/inmojco-ready -w '%{http_code}' https://www.inmojco.com/readyz)"
+          test "$code" = 200
+          test "$(cat /tmp/inmojco-ready)" = ok
+          echo "PASS commercial origin liveness (not deployment SHA certification)"
