@@ -8,11 +8,11 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 
 test('registration automatically creates agency link without showing technical inputs', () => {
   const registration = read('src/components/OrganizationRegistration.tsx');
-  assert.match(registration, /if \(!slugEdited\) setSlug\(normalizeTenantSlug\(e\.target\.value\)\)/);
-  assert.match(registration, /showUrlOptions && \(/);
-  assert.match(registration, /Opciones de enlace \(opcional\)/);
-  assert.match(registration, /setShowUrlOptions\(true\)/);
-  assert.match(registration, /createOrganization\(cleanName, cleanSlug, country\)/);
+  assert.match(registration, /normalizeTenantSlug\(name\)/);
+  assert.match(registration, /register_my_first_agency/);
+  assert.match(registration, /agency_name:cleanName/);
+  assert.match(registration, /window\.location\.assign\(tenantPrivatePath\(data\.slug\)\)/);
+  assert.doesNotMatch(registration, /slugEdited|showUrlOptions/);
   assert.match(registration, /Continuar a planes y pago/);
   assert.equal(tenantPrivatePath('inmobiliaria-la-palmera'), '/inmobiliaria-la-palmera/panel');
   assert.equal(tenantPublicPath('inmobiliaria-la-palmera'), '/inmobiliaria-la-palmera');

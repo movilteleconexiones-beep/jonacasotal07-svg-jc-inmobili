@@ -21,14 +21,14 @@ test('new agency name creates its own readable slug and canonical links',()=>{
   assert.equal(normalizeTenantSlug('  '),'');
 });
 
-test('registration proposes agency identifier but allows business owner to edit',()=>{
+test('registration assigns agency identifier server-side; owner edits later in settings',()=>{
   const registration=read('src/components/OrganizationRegistration.tsx');
-  assert.match(registration,/normalizeTenantSlug\(e\.target\.value\)/);
-  assert.match(registration,/!slugEdited/);
-  assert.match(registration,/isValidTenantSlug\(cleanSlug\)/);
-  assert.match(registration,/tenantPublicPath\(slug\)/);
-  assert.match(registration,/window\.location\.assign\(tenantPrivatePath\(cleanSlug\)\)/);
-  assert.match(registration,/Continuar a planes y pago/);
+  assert.match(registration, /normalizeTenantSlug\(name\)/);
+  assert.match(registration, /register_my_first_agency/);
+  assert.match(registration, /agency_name:cleanName/);
+  assert.match(registration, /window\.location\.assign\(tenantPrivatePath\(data\.slug\)\)/);
+  assert.doesNotMatch(registration, /slugEdited|showUrlOptions/);
+  assert.match(registration, /Continuar a planes y pago/);
 });
 
 test('private tenant URL uses authenticated membership and never authorizes by bare slug',()=>{

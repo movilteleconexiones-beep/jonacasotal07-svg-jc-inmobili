@@ -181,6 +181,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
         }
       }
     }
+    // A concurrent auth event may already have provisioned the buyer's workspace.
+    // Only redirect the generic private entrance, never a public storefront or billing return.
+    if (!adminError && !admin && nextMemberships.length === 1 &&
+        ['/acceso','/acceso/','/app','/app/'].includes(window.location.pathname) && registrationPath()) {
+      const { data: current } = await supabase.auth.getSession();
+      if (current.session?.user.id !== userId) return;
+      window.location.replace(tenantPrivatePath(nextMemberships[0].organization.slug));
+      return;
+    }
     const requestedSlug = requestedPrivateTenantSlug(window.location.pathname, window.location.search);
     const requestedMembership = requestedSlug === null
       ? null : nextMemberships.find(m => m.organization.slug === requestedSlug);
