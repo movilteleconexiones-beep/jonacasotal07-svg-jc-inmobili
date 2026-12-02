@@ -30,6 +30,8 @@ export function AuthAccessButton({
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<AuthMode>('SIGN_IN');
   const [fullName, setFullName] = useState('');
+  const [buyingPlan, setBuyingPlan] = useState(() => /^\/(?:acceso|app)\/?$/.test(window.location.pathname));
+  const [agencyName, setAgencyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -77,7 +79,12 @@ export function AuthAccessButton({
         return;
       }
       if (mode === 'SIGN_UP') {
-        const result = await signUp(email.trim(), password, fullName.trim());
+        const name = buyingPlan ? agencyName.trim() : undefined;
+        if (buyingPlan && (!name || name.length < 2 || name.length > 160)) {
+          setMessage('Escribe el nombre de tu inmobiliaria.');
+          return;
+        }
+        const result = await signUp(email.trim(), password, fullName.trim(), name);
 
         if (result.error) {
           setMessage(normalizeAuthError(result.error));
@@ -85,13 +92,17 @@ export function AuthAccessButton({
         }
 
         if (result.needsEmailConfirmation) {
-          setMessage('Cuenta creada. Revisa tu correo y confirma el acceso antes de iniciar sesión.');
+          setMessage(buyingPlan ? 'Confirma tu correo. Al ingresar se asignará automáticamente la URL de tu inmobiliaria y podrás elegir tu plan.' : 'Cuenta creada. Revisa tu correo y confirma el acceso antes de iniciar sesión.');
           setMode('SIGN_IN');
           return;
         }
 
+        if (buyingPlan) {
+          window.location.assign('/acceso');
+          return;
+        }
         setMode('SIGN_IN');
-        setMessage('Cuenta creada. Inicia sesión para registrar tu inmobiliaria y seleccionar un plan.');
+        setMessage('Cuenta creada. Inicia sesión para consultar tus accesos o aceptar una invitación.');
         return;
       }
 
@@ -196,7 +207,7 @@ export function AuthAccessButton({
                   {mode === 'RECOVER'
                     ? 'Introduce tu correo para recibir un enlace seguro de recuperación.'
                     : mode === 'SIGN_UP'
-                      ? 'Registra tu usuario. Después podrás crear tu inmobiliaria, elegir un plan y realizar el pago.'
+                      ? 'Crea tu inmobiliaria y contrata un plan, o regístrate para ingresar por invitación.'
                       : 'Administradores, asesores y clientes ingresan desde la misma plataforma.'}
                 </p>
               </div>
@@ -269,6 +280,27 @@ export function AuthAccessButton({
                         className="w-full rounded-xl border border-stone-300 px-3 py-2.5 outline-none focus:border-slate-500"
                       />
                     </label>
+                  )}
+
+                  {mode === 'SIGN_UP' && (
+                    <fieldset className="space-y-2 rounded-xl border border-stone-200 p-3">
+                      <legend className="px-1 text-sm font-semibold">Tipo de registro</legend>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="radio" name="registration-kind" checked={buyingPlan} onChange={() => setBuyingPlan(true)} />
+                        Contratar para mi inmobiliaria
+                      </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input type="radio" name="registration-kind" checked={!buyingPlan} onChange={() => setBuyingPlan(false)} />
+                        Ingresar como cliente o colaborador invitado
+                      </label>
+                      {buyingPlan && <label className="block text-sm font-medium">
+                        Nombre de la inmobiliaria
+                        <input required minLength={2} maxLength={160} autoComplete="organization" value={agencyName}
+                          onChange={event => setAgencyName(event.target.value)}
+                          className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2.5 outline-none focus:border-slate-500" />
+                        <span className="mt-1 block text-xs text-slate-600">Al confirmar tu correo tendrás un enlace único con el nombre de tu empresa, sin autorización de Administración central.</span>
+                      </label>}
+                    </fieldset>
                   )}
 
                   <label className="block">

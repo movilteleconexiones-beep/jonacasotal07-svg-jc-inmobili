@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const sql=readFileSync('docs/ops/pending-sql/agency_first_registration.sql','utf8');
+const auth=readFileSync('src/core/auth-context.tsx','utf8');
+const button=readFileSync('src/components/AuthAccessButton.tsx','utf8');
+const manual=readFileSync('src/components/OrganizationRegistration.tsx','utf8');
+test('first buyer registration is explicit, verified, isolated and payment-gated',()=>{
+  assert.match(button,/Nombre de la inmobiliaria/);
+  assert.match(button,/buyingPlan \? agencyName\.trim\(\) : undefined/);
+  assert.match(auth,/jco_registration_agency_name/);
+  assert.match(auth,/claim_my_invitations/);
+  assert.match(auth,/nextMemberships\.length === 0 && registrationPath/);
+  assert.match(auth,/register_my_first_agency/);
+  assert.match(auth,/window\.location\.replace\(tenantPrivatePath\(result\.slug\)\)/);
+  assert.match(manual,/register_my_first_agency/);
+  assert.match(sql,/email_confirmed_at IS NOT NULL AND NOT u\.is_anonymous/);
+  assert.match(sql,/user_id uuid PRIMARY KEY/);
+  assert.match(sql,/organizations_slug_key/);
+  assert.match(sql,/requires_payment' IS DISTINCT FROM 'true'/);
+  assert.match(sql,/operational' IS DISTINCT FROM 'false'/);
+  assert.match(sql,/REVOKE ALL ON FUNCTION public\.register_my_first_agency\(text\) FROM PUBLIC, anon/);
+  assert.doesNotMatch(sql,/INSERT INTO public\.subscriptions|UPDATE public\.payment_orders|manual_access_until\s*=/i);
+});

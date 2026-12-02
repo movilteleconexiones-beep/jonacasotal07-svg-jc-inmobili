@@ -436,12 +436,12 @@ export default function App() {
     return <main className="grid min-h-screen place-items-center bg-stone-100 p-6 text-slate-800">
       <section className="w-full max-w-lg space-y-5 rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
         <h1 className="text-2xl font-semibold">
-          {recoveryState === 'sign-in' ? 'Accede a tu panel INMOJCO' : 'Acceso privado no autorizado'}
+          {recoveryState === 'sign-in' ? 'Accede a tu panel INMOJCO' : memberships.length === 0 && !accessError ? 'Crea tu inmobiliaria o acepta una invitación' : 'Acceso privado no autorizado'}
         </h1>
         <p className="text-sm text-slate-600">
           {recoveryState === 'sign-in'
             ? 'Inicia sesión para continuar al panel. Tu licencia y tus datos se conservarán.'
-            : 'La sesión está iniciada, pero no se ha podido confirmar una inmobiliaria autorizada. Actualiza el acceso o selecciona tu inmobiliaria.'}
+            : memberships.length === 0 && !accessError ? 'Tu cuenta está activa. Registra tu inmobiliaria para obtener su enlace y continuar a planes y pago.' : 'La sesión está iniciada, pero no se ha podido confirmar una inmobiliaria autorizada. Actualiza el acceso o selecciona tu inmobiliaria.'}
         </p>
         {accessError && <p role="alert" className="text-sm text-red-700">{accessError}</p>}
         {user && recoveryState === 'restore-membership' && memberships.length > 0 && (
