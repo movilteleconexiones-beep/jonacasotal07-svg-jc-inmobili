@@ -24,7 +24,7 @@
     "motion": "^12.23.24",
     "@supabase/supabase-js": "2.117.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "react-router-dom": "^7.9.4"
+    "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
@@ -36,5 +36,8 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   }
 }
