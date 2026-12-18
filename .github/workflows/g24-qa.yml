@@ -1,0 +1,32 @@
+name: G24 isolated QA
+on:
+  pull_request:
+    paths:
+      - 'server/g24/**'
+      - '.github/workflows/g24-qa.yml'
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: temporary-local-only
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test server/g24/qa.test.mjs
+      - run: psql -X -h 127.0.0.1 -U postgres -d postgres -f server/g24/disposable-test.sql
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGPASSWORD: temporary-local-only
