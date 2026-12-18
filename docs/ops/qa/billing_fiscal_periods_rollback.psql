@@ -1,0 +1,38 @@
+\set ON_ERROR_STOP on
+-- ONLY in the QA clone with a pre-existing test owner and accepted terms.
+-- Never apply to a configured database. The migration requires a fresh table.
+BEGIN;
+\ir ../pending-sql/billing_fiscal_periods.sql
+-- QA clone only. Run in a single transaction immediately after the migration.
+DO $probe$
+DECLARE
+ org uuid; actor uuid; plan_id_test uuid; k uuid:=gen_random_uuid(); reply jsonb;
+ fn regprocedure := 'public.billing_create_order(uuid,uuid,text,uuid)'::regprocedure;
+BEGIN
+ SELECT b.organization_id,l.accepted_by,p.id INTO STRICT org,actor,plan_id_test
+ FROM public.organization_billing_access b JOIN public.license_acceptances l ON l.organization_id=b.organization_id
+ CROSS JOIN public.plans p WHERE b.is_test AND p.code='BASIC' AND p.active LIMIT 1;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated')::text,true);
+ -- Shift only the fiscal check to the first second of 2027 in Colombia.
+ EXECUTE replace(pg_get_functiondef(fn),'private.billing_fiscal_covered(now())',
+   $cut$private.billing_fiscal_covered(timestamptz '2027-01-01 05:00:00+00')$cut$);
+ SET LOCAL ROLE authenticated;
+ BEGIN
+   PERFORM public.billing_create_order(org,plan_id_test,'sandbox',k);
+   RAISE EXCEPTION 'Missing fiscal period accepted';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'Tax configuration required' THEN RAISE; END IF; END;
+ RESET ROLE;
+ INSERT INTO private.billing_fiscal_periods(fiscal_year,valid_from,valid_through,treatment,evidence_sha256)
+ VALUES (2027,'2027-01-01','2027-12-31','CO_NO_IVA_EINVOICE',encode(sha256(convert_to('QA ONLY','UTF8')),'hex'));
+ IF NOT private.billing_fiscal_covered('2028-01-01 04:59:59+00') OR private.billing_fiscal_covered('2028-01-01 05:00:00+00')
+ OR has_table_privilege('authenticated','private.billing_fiscal_periods','INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'Period isolation failed'; END IF;
+ SET LOCAL ROLE authenticated;
+ reply:=public.billing_create_order(org,plan_id_test,'sandbox',k);
+ IF reply->>'environment' IS DISTINCT FROM 'sandbox' OR (reply->>'amount_in_cents')::bigint IS DISTINCT FROM 14990000
+ OR reply->>'id' IS NULL OR public.billing_create_order(org,plan_id_test,'sandbox',k)->>'id' IS DISTINCT FROM reply->>'id'
+ THEN RAISE EXCEPTION 'Unexpected sandbox order'; END IF;
+ RESET ROLE;
+ UPDATE private.billing_fiscal_periods SET revoked_at=now() WHERE fiscal_year=2027;
+ IF private.billing_fiscal_covered('2027-01-01 05:00:00+00') THEN RAISE EXCEPTION 'Revocation failed'; END IF;
+END $probe$;
+ROLLBACK;
