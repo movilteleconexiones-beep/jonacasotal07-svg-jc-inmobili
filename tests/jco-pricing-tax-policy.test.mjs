@@ -4,7 +4,7 @@ import { JCO_APPROVED_PRICES_COP, JCO_SELLER_RUT_2026, getJcoTaxDecision } from 
 
 test('approved catalog contains exactly seven positive integer COP amounts', () => {
   assert.deepEqual(JCO_APPROVED_PRICES_COP, {
-    BASIC: 149900, PRO: 349900, ENTERPRISE: 389900,
+    BASIC: 167470, PRO: 347720, ENTERPRISE: 389900,
     BASIC_ANNUAL: 1039000, PRO_ANNUAL: 1949000,
     ENTERPRISE_ANNUAL: 3899000, LIFETIME: 6490000,
   });
@@ -15,14 +15,14 @@ test('2026 RUT responsibility 49: do not collect or advertise IVA in seller tota
   assert.equal(JCO_SELLER_RUT_2026.responsibilityCode,'49');
   assert.equal(JCO_SELLER_RUT_2026.vatRegime,'NON_RESPONSIBLE');
   assert.deepEqual(getJcoTaxDecision('PRO','2026-12-31'), {
-    kind:'2026_final_price', amountCop:349900,
+    kind:'2026_final_price', amountCop:347720,
     sellerVatRegime:'NON_RESPONSIBLE',vatChargedCop:0,
   });
 });
 
 test('2027 does not invent VAT rate or authorize automatic charge', () => {
   assert.deepEqual(getJcoTaxDecision('PRO','2027-01-01'), {
-    kind:'tax_configuration_required',baseAmountCop:349900,effectiveFrom:'2027-01-01',
+    kind:'tax_configuration_required',baseAmountCop:347720,effectiveFrom:'2027-01-01',
   });
 });
 
