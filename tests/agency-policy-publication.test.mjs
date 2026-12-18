@@ -20,8 +20,9 @@ test('public document serves exact bytes, uses anon only and fails closed',()=>{
  assert.match(edge,/fail\(404/);
  const ui=read('src/modules/settings/AgencyPolicySignature.tsx');
  assert.match(ui,/challengeAndVerify/);
- assert.match(ui,/sign_and_publish_agency_policy/);
- assert.match(ui,/expected_sha:doc.document_sha256/);
+ assert.match(ui,/adopt_and_publish_own_agency_policy/);
+ assert.match(ui,/expected_sha:hash/);
+ assert.doesNotMatch(ui,/sign_and_publish_agency_policy|sign_reviewed_agency_policy/);
  assert.match(ui,/useState\(false\)/);
 });
 
@@ -94,7 +95,8 @@ test('external approval and publication are separate, explicit and never expose 
  assert.match(sql,/rep\.user_id=actor AND rep\.revoked_at IS NULL/);
  assert.match(sql,/x\.pdf_sha256 IS DISTINCT FROM expected_pdf_sha/);
  assert.match(sql,/e\.id IS NOT NULL OR x\.id IS NOT NULL/);
- assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/publish_reviewed_external_agency_policy/);
+ assert.match(read('src/modules/settings/AgencyPolicySignature.tsx'),/adopt_and_publish_own_external_policy/);
+ assert.doesNotMatch(read('src/modules/settings/AgencyPolicySignature.tsx'),/publish_reviewed_external_agency_policy/);
  assert.match(read('src/modules/platform/AgencyPolicyReview.tsx'),/review_agency_external_pdf/);
 });
 

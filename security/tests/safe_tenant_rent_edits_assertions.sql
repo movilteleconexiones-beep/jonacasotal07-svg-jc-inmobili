@@ -2,6 +2,16 @@
 -- and a draft owner statement. No production rows participate.
 SELECT set_config('jco_test.organization','11111111-1111-4111-8111-111111111111',false);
 SELECT set_config('jco_test.actor','10101010-1010-4010-8010-101010101010',false);
+-- The historical paid October fixture stays unchanged. Schedule the amendment
+-- relative to the current month so the future-date guard is exercised every year.
+SELECT set_config('jco_test.future_amendment_month',
+  (date_trunc('month',current_date)+interval '1 month')::date::text,false);
+SELECT set_config('jco_test.future_rent_month',
+  (date_trunc('month',current_date)+interval '2 months')::date::text,false);
+UPDATE public.leases SET end_date=greatest(end_date,
+  (current_setting('jco_test.future_rent_month')::date+interval '1 month')::date)
+WHERE id='33333333-3333-4333-8333-333333333333'
+  AND organization_id='11111111-1111-4111-8111-111111111111';
 SET ROLE authenticated;
 
 DO $check$
@@ -17,30 +27,30 @@ BEGIN
  amendment:=public.schedule_lease_rent_amendment(
   '11111111-1111-4111-8111-111111111111',
   '33333333-3333-4333-8333-333333333333',
-  '2026-12-01',1750000,
-  'Signed rent increase with tenant effective December',
-  'OTROSI-DICIEMBRE-2026',
+  current_setting('jco_test.future_amendment_month')::date,1750000,
+  'Signed rent increase with tenant effective next month',
+  'OTROSI-FUTURE-FIXTURE',
   '55555555-aaaa-4aaa-8aaa-555555555555'
  );
  same_amendment:=public.schedule_lease_rent_amendment(
   '11111111-1111-4111-8111-111111111111',
   '33333333-3333-4333-8333-333333333333',
-  '2026-12-01',1750000,
-  'Signed rent increase with tenant effective December',
-  'OTROSI-DICIEMBRE-2026',
+  current_setting('jco_test.future_amendment_month')::date,1750000,
+  'Signed rent increase with tenant effective next month',
+  'OTROSI-FUTURE-FIXTURE',
   '55555555-aaaa-4aaa-8aaa-555555555555'
  );
  IF same_amendment<>amendment THEN RAISE EXCEPTION 'Same request key created duplicate'; END IF;
 
  january_payment:=public.create_tenant_rent_period(
   '11111111-1111-4111-8111-111111111111',
-  '33333333-3333-4333-8333-333333333333','2027-01-01');
+  '33333333-3333-4333-8333-333333333333',current_setting('jco_test.future_rent_month')::date);
  SELECT expected_amount INTO january_expected FROM public.rent_payments WHERE id=january_payment;
  IF january_expected<>1750000 THEN RAISE EXCEPTION 'Amended rate was not used: %',january_expected; END IF;
 
  corrected:=public.correct_unpaid_rent_period(
   '11111111-1111-4111-8111-111111111111',
-  january_payment,1800000,'Correction of unpaid billing for January');
+  january_payment,1800000,'Correction of future unpaid billing');
  IF corrected<>1800000 THEN RAISE EXCEPTION 'Unpaid obligation edit did not persist'; END IF;
 
  refused:=false;
@@ -62,8 +72,8 @@ BEGIN
  BEGIN
   PERFORM public.schedule_lease_rent_amendment(
    '11111111-1111-4111-8111-111111111111',
-   '33333333-3333-4333-8333-333333333333','2027-01-01',1900000,
-   'Reject adjustment where obligation already exists','OTROSI-ENERO-2027',
+   '33333333-3333-4333-8333-333333333333',current_setting('jco_test.future_rent_month')::date,1900000,
+   'Reject adjustment where obligation already exists','OTROSI-GENERATED-FIXTURE',
    '55555555-bbbb-4bbb-8bbb-555555555555');
  EXCEPTION WHEN check_violation THEN refused:=true; END;
  IF NOT refused THEN RAISE EXCEPTION 'Existing generated period was overwritten'; END IF;
@@ -93,7 +103,7 @@ BEGIN
  BEGIN
   PERFORM public.correct_unpaid_rent_period(
    '11111111-1111-4111-8111-111111111111',
-   (SELECT id FROM public.rent_payments WHERE period_month='2027-01-01' LIMIT 1),
+   (SELECT id FROM public.rent_payments WHERE period_month=current_setting('jco_test.future_rent_month')::date LIMIT 1),
    1900000,'Agent attempted unauthorized correction');
  EXCEPTION WHEN insufficient_privilege THEN refused:=true; END;
  IF NOT refused THEN RAISE EXCEPTION 'Agent was permitted to edit money'; END IF;

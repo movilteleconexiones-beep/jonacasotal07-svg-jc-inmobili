@@ -39,7 +39,7 @@ interface AuthContextValue {
     agencyName?: string,
   ) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<void>;
-  createOrganization: (name: string, slug: string, countryCode?: string) => Promise<{ error?: string; organizationId?: string }>;
+  createOrganization: (name: string, slug: string, countryCode?: string) => Promise<{ error?: string; organizationId?: string; slug?: string }>;
   refreshMemberships: () => Promise<void>;
   selectOrganization: (organizationId: string) => void;
   can: (permission: string) => boolean;
@@ -299,23 +299,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await loadForUser(session?.user.id ?? null);
   }, [loadForUser, session?.user.id]);
 
+  // Compatibility adapter: all client creation uses the single verified entry point.
   const createOrganization = useCallback(
-    async (name: string, slug: string, countryCode = 'CO') => {
+    async (name: string, _slug: string, countryCode = 'CO') => {
       if (!session?.user) return { error: 'Debes iniciar sesión primero.' };
-
-      const { data, error } = await supabase.rpc('create_organization_with_owner', {
-        org_name: name.trim(),
-        org_slug: slug.trim().toLowerCase(),
-        org_country_code: countryCode.toUpperCase(),
-      });
-
-      if (error) return { error: error.message };
-
+      if (countryCode.toUpperCase() !== 'CO') return { error: 'El registro comercial autónomo está disponible en Colombia.' };
+      const { data, error } = await supabase.rpc('register_my_first_agency', { agency_name: name.trim() });
+      if (error || typeof data?.organization_id !== 'string' || typeof data?.slug !== 'string') {
+        return { error: error?.message || 'No se pudo verificar la inmobiliaria registrada.' };
+      }
       await loadForUser(session.user.id);
-      // A new agency must become the selected workspace immediately, even
-      // when its owner already belongs to other organizations.
-      setActiveOrganizationId(data as string);
-      return { organizationId: data as string };
+      return { organizationId: data.organization_id as string, slug: data.slug as string };
     },
     [loadForUser, session?.user],
   );
