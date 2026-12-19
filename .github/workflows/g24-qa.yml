@@ -60,3 +60,5 @@ jobs:
         run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_soap.py'
       - name: Verify WS-Security and 100 local HTTP requests
         run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_ws.py'
+      - name: Exercise local PKCS12 checker with synthetic certificates only
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_certificate.py'
