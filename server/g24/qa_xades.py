@@ -109,12 +109,11 @@ def sign_fixture(xml, key, cert, now):
 
 
 def verify_batch(rows, cert, tmp):
-    # Independent XMLDSig implementation, pinned to the generated public key.
-    public = tmp / "test-public.pem"
-    public.write_bytes(cert.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    # Independent XMLDSig implementation, trust the temporary self-signed certificate for this process only.
+    public = tmp / "test-cert.pem"
+    public.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
     path = tmp / "qa.xml"
-    command = ["xmlsec1", "--verify", "--pubkey-pem", str(public),
+    command = ["xmlsec1", "--verify", "--trusted-pem", str(public),
                "--enabled-reference-uris", "empty,same-doc",
                "--id-attr:Id", DS + ":KeyInfo", "--id-attr:Id", XA + ":SignedProperties", str(path)]
 
