@@ -58,3 +58,5 @@ jobs:
           "$RUNNER_TEMP/g24/bin/python" server/g24/qa_xades.py "$RUNNER_TEMP/UBL-2.1.zip"
       - name: Exercise SendTestSetAsync and GetStatusZip without network access to DIAN
         run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_soap.py'
+      - name: Verify WS-Security and 100 local HTTP requests
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_ws.py'
