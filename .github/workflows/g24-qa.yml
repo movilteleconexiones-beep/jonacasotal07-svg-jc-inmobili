@@ -30,3 +30,22 @@ jobs:
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
           PGPASSWORD: temporary-local-only
+  ubl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate 50 synthetic documents against OASIS UBL 2.1
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/g24"
+          "$RUNNER_TEMP/g24/bin/python" -m pip install --only-binary=:all: lxml==6.0.2
+          archive="$RUNNER_TEMP/UBL-2.1.zip"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 90 --max-filesize 150000000 https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.zip -o "$archive" ||
+            curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 90 --max-filesize 150000000 https://docs.oasis-open.org/ubl/os-UBL-2.1.zip -o "$archive"
+          "$RUNNER_TEMP/g24/bin/python" server/g24/validate_ubl.py "$archive"
