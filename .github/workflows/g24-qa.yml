@@ -56,3 +56,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends xmlsec1
           "$RUNNER_TEMP/g24/bin/python" -m pip install --only-binary=:all: cryptography==46.0.7
           "$RUNNER_TEMP/g24/bin/python" server/g24/qa_xades.py "$RUNNER_TEMP/UBL-2.1.zip"
+      - name: Exercise SendTestSetAsync and GetStatusZip without network access to DIAN
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_soap.py'
