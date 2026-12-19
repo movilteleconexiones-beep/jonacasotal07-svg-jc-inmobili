@@ -1,0 +1,64 @@
+name: G24 isolated QA
+on:
+  pull_request:
+    paths:
+      - 'server/g24/**'
+      - '.github/workflows/g24-qa.yml'
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: temporary-local-only
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test server/g24/qa.test.mjs
+      - run: psql -X -h 127.0.0.1 -U postgres -d postgres -f server/g24/disposable-test.sql
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGPASSWORD: temporary-local-only
+  ubl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate 50 synthetic documents against OASIS UBL 2.1
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/g24"
+          "$RUNNER_TEMP/g24/bin/python" -m pip install --only-binary=:all: lxml==6.0.2
+          archive="$RUNNER_TEMP/UBL-2.1.zip"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 90 --max-filesize 150000000 https://docs.oasis-open.org/ubl/os-UBL-2.1/UBL-2.1.zip -o "$archive"
+          echo "60b80d76394a8a2add90723ecb8e0e2e9d826775de9749df37a72d60703f86ed  $archive" | sha256sum --check -
+          "$RUNNER_TEMP/g24/bin/python" server/g24/validate_ubl.py "$archive"
+      - name: Verify ephemeral XAdES fixtures and signed UBL schemas
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xmlsec1
+          "$RUNNER_TEMP/g24/bin/python" -m pip install --only-binary=:all: cryptography==46.0.7
+          "$RUNNER_TEMP/g24/bin/python" server/g24/qa_xades.py "$RUNNER_TEMP/UBL-2.1.zip"
+      - name: Exercise SendTestSetAsync and GetStatusZip without network access to DIAN
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_soap.py'
+      - name: Verify WS-Security and 100 local HTTP requests
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_ws.py'
+      - name: Exercise local PKCS12 checker with synthetic certificates only
+        run: '"$RUNNER_TEMP/g24/bin/python" server/g24/test_certificate.py'
