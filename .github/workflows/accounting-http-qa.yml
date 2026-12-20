@@ -1,0 +1,28 @@
+name: Accounting HTTP isolation
+on:
+  push:
+    branches: [integration/jco-contable-shared-host]
+permissions:
+  contents: read
+jobs:
+  caddy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and exercise actual Caddy routing
+        run: |
+          mkdir -p dist/contable
+          printf 'INMOJCO fixture' > dist/index.html
+          printf 'Accounting fixture' > dist/contable/index.html
+          HASH=$(docker run --rm caddy:2.10-alpine caddy hash-password --plaintext 'fixture-only-password')
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile
+          docker run -d --name accounting-http -p 18080:8080 -e JCO_QA_HTTP_USER=qa -e JCO_QA_HTTP_HASH="$HASH" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/dist:/app/dist:ro" caddy:2.10-alpine
+          trap 'docker logs accounting-http; docker rm -f accounting-http' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:18080/readyz
+          test "$(curl -fsS http://localhost:18080/)" = 'INMOJCO fixture'
+          test "$(curl -fsS http://localhost:18080/agency-test)" = 'INMOJCO fixture'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/contable)" = 308
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/contable/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/contable/panel.js)" = 401
+          test "$(curl -fsS -u qa:fixture-only-password http://localhost:18080/contable/)" = 'Accounting fixture'
+          test "$(curl -s -u qa:fixture-only-password -o /dev/null -w '%{http_code}' http://localhost:18080/contable/missing)" = 404
