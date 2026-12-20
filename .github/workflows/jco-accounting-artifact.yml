@@ -23,3 +23,4 @@ jobs:
           node-version: '22'
       - run: node --test tests/accounting-artifact.test.mjs tests/accounting-artifact-digest.test.mjs tests/accounting-artifact-fetch.test.mjs
       - run: node --experimental-strip-types --test tests/accounting-platform-authorization.test.mjs
+      - run: node --experimental-strip-types --experimental-specifier-resolution=node --test tests/accounting-manual-license-command.test.mjs
