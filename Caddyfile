@@ -65,7 +65,7 @@
         header X-Robots-Tag "noindex, nofollow, noarchive"
         header Cache-Control "no-store"
         basic_auth {
-            {$JCO_QA_HTTP_USER} {$JCO_QA_HTTP_HASH}
+            {$JCO_QA_HTTP_USER:qa-disabled} {$JCO_QA_HTTP_HASH:$2a$14$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}
         }
         file_server
     }
