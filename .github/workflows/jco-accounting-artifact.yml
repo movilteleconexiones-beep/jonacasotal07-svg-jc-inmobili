@@ -1,0 +1,26 @@
+name: JCO accounting artifact
+on:
+  push:
+    branches: [integration/jco-contable-shared-host]
+  pull_request:
+    paths:
+      - 'scripts/install-accounting-artifact.mjs'
+      - 'tests/accounting-artifact.test.mjs'
+      - 'tests/accounting-artifact-digest.test.mjs'
+      - 'scripts/accounting-artifact-digest.mjs'
+      - 'scripts/fetch-accounting-artifact.mjs'
+      - 'tests/accounting-artifact-fetch.test.mjs'
+      - '.github/workflows/jco-accounting-artifact.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/accounting-artifact.test.mjs tests/accounting-artifact-digest.test.mjs tests/accounting-artifact-fetch.test.mjs
+      - run: node --experimental-strip-types --test tests/accounting-platform-authorization.test.mjs
+      - run: node --experimental-strip-types --test tests/accounting-manual-license-command.test.mjs

@@ -51,6 +51,18 @@
         file_server
     }
 
+    # Accounting is a reserved namespace; never fall through to agency SPA.
+    redir /contable /contable/ 308
+    @accounting path /contable/*
+    handle @accounting {
+        header X-Robots-Tag "noindex, nofollow, noarchive"
+        header Cache-Control "no-store"
+        basic_auth {
+            {$JCO_QA_HTTP_USER:qa-disabled} {$JCO_QA_HTTP_HASH:$2a$14$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}
+        }
+        file_server
+    }
+
     # Other static files must also return a real 404 when absent.
     @staticFiles path_regexp staticFiles \.(?:css|js|mjs|map|png|jpe?g|svg|webp|gif|woff2?|ttf|ico|json|webmanifest)$
     handle @staticFiles {
