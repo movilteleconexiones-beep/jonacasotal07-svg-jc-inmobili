@@ -58,6 +58,15 @@
         file_server
     }
 
+    # Accounting is a reserved namespace; never fall through to agency SPA.
+    redir /contable /contable/ 308
+    @accounting path /contable/*
+    handle @accounting {
+        header X-Robots-Tag "noindex, nofollow, noarchive"
+        header Cache-Control "no-store"
+        file_server
+    }
+
     # SPA routes are valid, but HTML cannot be cached across deployments:
     # otherwise an old index.html points to JS/CSS files already removed.
     handle {
