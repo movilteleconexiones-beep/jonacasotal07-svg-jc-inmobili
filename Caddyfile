@@ -51,13 +51,6 @@
         file_server
     }
 
-    # Other static files must also return a real 404 when absent.
-    @staticFiles path_regexp staticFiles \.(?:css|js|mjs|map|png|jpe?g|svg|webp|gif|woff2?|ttf|ico|json|webmanifest)$
-    handle @staticFiles {
-        header Cache-Control "public, max-age=0, must-revalidate"
-        file_server
-    }
-
     # Accounting is a reserved namespace; never fall through to agency SPA.
     redir /contable /contable/ 308
     @accounting path /contable/*
@@ -67,6 +60,13 @@
         basic_auth {
             {$JCO_QA_HTTP_USER:qa-disabled} {$JCO_QA_HTTP_HASH:$2a$14$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}
         }
+        file_server
+    }
+
+    # Other static files must also return a real 404 when absent.
+    @staticFiles path_regexp staticFiles \.(?:css|js|mjs|map|png|jpe?g|svg|webp|gif|woff2?|ttf|ico|json|webmanifest)$
+    handle @staticFiles {
+        header Cache-Control "public, max-age=0, must-revalidate"
         file_server
     }
 
