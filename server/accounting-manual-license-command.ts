@@ -1,4 +1,4 @@
-import {requireAccountingPlatformAdmin,type PlatformIdentityClient} from './accounting-platform-authorization.js';
+import {requireAccountingPlatformAdmin,type PlatformIdentityClient} from './accounting-platform-authorization.ts';
 
 export type ManualLicenseCommand={
  authorizationId:string; companyId:string; product:'accounting'|'integrated';
