@@ -8,6 +8,8 @@ on:
       - 'tests/accounting-artifact.test.mjs'
       - 'tests/accounting-artifact-digest.test.mjs'
       - 'scripts/accounting-artifact-digest.mjs'
+      - 'scripts/fetch-accounting-artifact.mjs'
+      - 'tests/accounting-artifact-fetch.test.mjs'
       - '.github/workflows/jco-accounting-artifact.yml'
 permissions:
   contents: read
@@ -19,4 +21,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/accounting-artifact.test.mjs tests/accounting-artifact-digest.test.mjs
+      - run: node --test tests/accounting-artifact.test.mjs tests/accounting-artifact-digest.test.mjs tests/accounting-artifact-fetch.test.mjs
