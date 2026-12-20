@@ -64,6 +64,9 @@
     handle @accounting {
         header X-Robots-Tag "noindex, nofollow, noarchive"
         header Cache-Control "no-store"
+        basic_auth {
+            {$JCO_QA_HTTP_USER} {$JCO_QA_HTTP_HASH}
+        }
         file_server
     }
 
