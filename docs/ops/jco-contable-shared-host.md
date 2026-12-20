@@ -11,3 +11,14 @@ Contrato de despliegue:
 - No activar Wompi ni modificar producción antes de validar QA.
 
 Pendiente: transporte autenticado del artefacto privado al build existente, prueba de rutas, integración de identidad y licencias.
+
+## Compilación QA
+
+Ejecutar `npm run build:accounting:qa` únicamente en QA. Variables de build:
+
+- JCO_DEPLOY_TARGET=qa
+- JCO_ARTIFACT_REVISION=0f5f7e160c6ec9647470486aea649b3b5251107d
+- JCO_ARTIFACT_SHA256: huella aprobada generada con scripts/accounting-artifact-digest.mjs sobre qa-dist.
+- JCO_ARTIFACT_READ_TOKEN: credencial de solo lectura de Contents del repositorio privado jco-contable; nunca usar prefijo VITE_ ni registrar el valor.
+
+Mantener el comando de producción sin cambios. No desplegar el alta QA en el dominio comercial. Verificar /contable/ y recursos relativos en el entorno de prueba antes de certificar.
