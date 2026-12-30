@@ -26,6 +26,13 @@ export const JCO_APPROVED_PRICES_COP = Object.freeze({
   LIFETIME: 6490000,
 } as const);
 
+/** Tarifas comerciales mensuales de 2027 en COP. No habilitan el cobro. */
+export const JCO_MONTHLY_2027_COP = Object.freeze({
+  CONTABLE: Object.freeze({ BASIC: 97470, PRO: 227720 }),
+  INMOJCO: Object.freeze({ BASIC: 167470, PRO: 397720 }),
+  INTEGRAL: Object.freeze({ BASIC: 247470, PRO: 557720 }),
+} as const);
+
 export type JcoPlanCode = keyof typeof JCO_APPROVED_PRICES_COP;
 
 export type TaxDecision =
@@ -47,5 +54,7 @@ export function getJcoTaxDecision(plan: JcoPlanCode, colombiaDate: string): TaxD
   if (colombiaDate < '2027-01-01') {
     return { kind: '2026_final_price', amountCop, sellerVatRegime: JCO_SELLER_RUT_2026.vatRegime, vatChargedCop: 0 };
   }
-  return { kind: 'tax_configuration_required', baseAmountCop: amountCop, effectiveFrom: '2027-01-01' };
+  return { kind: 'tax_configuration_required', baseAmountCop:
+    plan === 'BASIC' || plan === 'PRO' ? JCO_MONTHLY_2027_COP.INMOJCO[plan] : amountCop,
+    effectiveFrom: '2027-01-01' };
 }
