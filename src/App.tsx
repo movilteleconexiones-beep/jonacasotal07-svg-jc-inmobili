@@ -5,6 +5,7 @@
 
 import { getPublicInquiryRequestId, clearPublicInquiryAttempt } from './core/public-inquiry-attempt';
 import { updatePublicInquiryView } from './core/public-inquiry-view';
+import { BusinessGuide } from './components/BusinessGuide.tsx';
 import React, { useState, useMemo } from 'react';
 import {
   CASE_STUDIES,
@@ -1536,6 +1537,8 @@ export default function App() {
           </div>
         </section>}
       </main>
+
+      {showPlatformInformation && <BusinessGuide />}
 
       {/* QUIET EDITORIAL FOOTER */}
       <footer className="bg-[#F6F6F4] border-t border-stone-200/90 py-12 text-xs text-stone-600" style={publicTheme?{backgroundColor:tenantSecondary,borderTopColor:tenantPrimary}:undefined}>
